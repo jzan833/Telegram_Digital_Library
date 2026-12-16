@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.python-version
+
+# Build and packaging
+build/
+dist/
+*.egg-info/
+
+# Virtual Environment
+.venv/
+venv/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+secrets/
+*.secret
+*.secrets
+*.pem
+*.key
+
+# IDE
+.vscode/
+
+# Test and cache
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+htmlcov/
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+
+# Logs
+*.log
+
+docs/
+AGENTS.md
