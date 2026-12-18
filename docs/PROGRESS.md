@@ -1598,3 +1598,29 @@ is the next manual check.
 Production deployment is Ready. Send `/start` once after this deployment and
 confirm the bot reply; the latest deployment has not received a Telegram
 request yet.
+
+### Webhook response-speed optimization
+
+**Status:** Implemented and locally verified; Production Telegram timing check
+remains after deployment.
+
+**What changed:**
+
+- Warm Vercel workers now reuse one asyncio runner, aiogram Bot session,
+  Dispatcher, and database pool instead of rebuilding and closing them for
+  every webhook request.
+- `/start` now sends the guide and main menu before waiting for the user setup
+  database write, so the user sees the reply first while onboarding completes.
+- The serverless runtime serializes access to its shared event loop and keeps
+  the existing owner-scoped database and FSM behavior.
+
+**Verification:**
+
+- Full local suite: **146 passed, 12 skipped**.
+- Ruff check and format check: **passed**.
+- Mypy: **passed**.
+- New `/start` fast-path and payload tests: **passed**.
+
+**Next step:** Deploy this change, send `/start` and one main-menu button in
+Telegram, then compare the Vercel request duration with the previous 6–8
+second cold-request behavior.

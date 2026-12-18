@@ -8,6 +8,7 @@ import logging
 import sys
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -17,8 +18,12 @@ if str(_SRC_ROOT) not in sys.path:
 
 from aiogram.types import Update  # noqa: E402
 
+from telegram_library.application.policies import DatabaseApplicationError  # noqa: E402
+from telegram_library.application.services.onboarding import OnboardingService  # noqa: E402
+from telegram_library.bot.keyboards.main_menu import main_menu_keyboard  # noqa: E402
 from telegram_library.config import Settings, load_settings  # noqa: E402
-from telegram_library.runtime import create_bot_runtime  # noqa: E402
+from telegram_library.localization.my import messages  # noqa: E402
+from telegram_library.runtime import BotRuntime, create_bot_runtime  # noqa: E402
 
 _MAX_UPDATE_BYTES = 4 * 1024 * 1024
 _LOGGER = logging.getLogger(__name__)
@@ -40,14 +45,86 @@ def _safe_error_detail(error: Exception, settings: Settings | None = None) -> st
     return detail
 
 
-async def _process_update(settings: Settings, payload: dict[str, Any]) -> None:
-    """Process one Telegram update and finish deferred ingestion before return."""
-    runtime = create_bot_runtime(settings)
+def _start_update_details(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """Extract the safe fields needed for the immediate `/start` response."""
+    message = payload.get("message")
+    if not isinstance(message, dict):
+        return None
+    text = message.get("text")
+    sender = message.get("from")
+    chat = message.get("chat")
+    if not isinstance(text, str) or not isinstance(sender, dict) or not isinstance(chat, dict):
+        return None
+    command = text.strip().split(maxsplit=1)[0].split("@", 1)[0].casefold()
+    user_id = sender.get("id")
+    chat_id = chat.get("id")
+    if command != "/start" or not isinstance(user_id, int) or not isinstance(chat_id, int):
+        return None
+    return {
+        "chat_id": chat_id,
+        "user_id": user_id,
+        "username": sender.get("username") if isinstance(sender.get("username"), str) else None,
+        "first_name": sender.get("first_name")
+        if isinstance(sender.get("first_name"), str)
+        else None,
+        "last_name": sender.get("last_name") if isinstance(sender.get("last_name"), str) else None,
+    }
+
+
+async def _process_start_update(runtime: BotRuntime, payload: dict[str, Any]) -> bool:
+    """Send the main menu before the first-user database setup completes."""
+    details = _start_update_details(payload)
+    if details is None:
+        return False
+
+    await runtime.bot.send_message(
+        chat_id=details["chat_id"],
+        text=messages.START_GUIDANCE,
+        reply_markup=main_menu_keyboard(),
+    )
     try:
-        await runtime.dispatcher.feed_update(runtime.bot, Update.model_validate(payload))
-        await runtime.wait_for_background_work()
-    finally:
-        await runtime.close()
+        await OnboardingService(runtime.database).start(
+            details["user_id"],
+            username=details["username"],
+            first_name=details["first_name"],
+            last_name=details["last_name"],
+        )
+    except DatabaseApplicationError as error:
+        _LOGGER.warning(
+            "Deferred /start onboarding failed; error_type=%s",
+            type(error).__name__,
+        )
+    return True
+
+
+class _WebhookRuntimeState:
+    """Reuse one event loop, bot session, dispatcher, and DB pool per warm worker."""
+
+    def __init__(self) -> None:
+        self._lock = Lock()
+        self._runner: asyncio.Runner | None = None
+        self._runtime: BotRuntime | None = None
+
+    def process(self, settings: Settings, payload: dict[str, Any]) -> None:
+        """Run one update serially because one asyncio loop cannot overlap runs."""
+        with self._lock:
+            if self._runner is None:
+                self._runner = asyncio.Runner()
+            self._runner.run(self._process(settings, payload))
+
+    async def _process(self, settings: Settings, payload: dict[str, Any]) -> None:
+        if self._runtime is None:
+            self._runtime = create_bot_runtime(settings)
+        if await _process_start_update(self._runtime, payload):
+            return
+        await self._runtime.dispatcher.feed_update(
+            self._runtime.bot,
+            Update.model_validate(payload),
+        )
+        await self._runtime.wait_for_background_work()
+
+
+_WEBHOOK_RUNTIME = _WebhookRuntimeState()
 
 
 def webhook_secret_matches(expected: str | None, received: str | None) -> bool:
@@ -94,7 +171,7 @@ class handler(BaseHTTPRequestHandler):  # noqa: N801
             return
 
         try:
-            asyncio.run(_process_update(settings, payload))
+            _WEBHOOK_RUNTIME.process(settings, payload)
         except Exception as error:
             # Telegram retries non-2xx responses; do not expose credentials or
             # database/Telegram internals in a public serverless response.
