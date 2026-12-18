@@ -1624,3 +1624,28 @@ remains after deployment.
 **Next step:** Deploy this change, send `/start` and one main-menu button in
 Telegram, then compare the Vercel request duration with the previous 6–8
 second cold-request behavior.
+
+### Inline-button TelegramBadRequest handling
+
+**Status:** Implemented and locally verified; Production deployment is the
+next step.
+
+**What changed:**
+
+- `TelegramBadRequest` details are logged in a bounded, redacted form so
+  reasons such as stale callbacks or unchanged messages can be diagnosed.
+- Callback updates that Telegram rejects after handler processing now return
+  safe HTTP 200 instead of webhook HTTP 500, preventing repeated retries of an
+  old screen button.
+- `DOCUMENTATION_AND_MAINTENANCE.md` records callback timing expectations,
+  stale-button recovery, monitoring, deployment, and release procedures.
+
+**Verification:**
+
+- Focused webhook and dispatcher tests: **11 passed**.
+- Ruff and format checks: **passed**.
+- Mypy: **passed**.
+
+**Next step:** Deploy the latest commit, open the current Library screen, and
+press one inline folder/type button once. Confirm the screen changes and that
+Vercel shows no new 500 for that request.

@@ -57,4 +57,5 @@ htmlcov/
 docs/*
 !docs/IMPLEMENTATION_PLAN.md
 !docs/PROGRESS.md
+!docs/DOCUMENTATION_AND_MAINTENANCE.md
 AGENTS.md

@@ -16,6 +16,7 @@ _SRC_ROOT = _PROJECT_ROOT / "src"
 if str(_SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(_SRC_ROOT))
 
+from aiogram.exceptions import TelegramBadRequest  # noqa: E402
 from aiogram.types import Update  # noqa: E402
 
 from telegram_library.application.policies import DatabaseApplicationError  # noqa: E402
@@ -30,8 +31,8 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def _safe_error_detail(error: Exception, settings: Settings | None = None) -> str:
-    """Return a bounded, redacted detail for fixed application RuntimeErrors."""
-    if not isinstance(error, RuntimeError):
+    """Return bounded, redacted detail for known safe application failures."""
+    if not isinstance(error, (RuntimeError, TelegramBadRequest)):
         return ""
     detail = str(error).strip()[:240]
     if settings is not None:
@@ -172,6 +173,19 @@ class handler(BaseHTTPRequestHandler):  # noqa: N801
 
         try:
             _WEBHOOK_RUNTIME.process(settings, payload)
+        except TelegramBadRequest as error:
+            _LOGGER.warning(
+                "Telegram rejected an update; error_type=%s; error_detail=%s",
+                type(error).__name__,
+                _safe_error_detail(error, settings),
+            )
+            if "callback_query" in payload:
+                # Stale/unchanged inline-button edits must not make Telegram
+                # retry the same callback indefinitely.
+                self._respond(200, b"ok\n")
+                return
+            self._respond(500, b"update processing failed\n")
+            return
         except Exception as error:
             # Telegram retries non-2xx responses; do not expose credentials or
             # database/Telegram internals in a public serverless response.
