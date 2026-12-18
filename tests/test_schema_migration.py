@@ -16,6 +16,7 @@ PDF_MIGRATION_PATH = MIGRATION_PATH.with_name("0003_add_pdf_content_kind.sql")
 
 EXPECTED_TABLES = {
     "users",
+    "fsm_states",
     "library_items",
     "telegram_assets",
     "telegram_message_refs",
@@ -117,6 +118,16 @@ def test_schema_stores_telegram_metadata_but_no_file_bytes() -> None:
 
     assert "bytea" not in assets.lower()
     assert "file_content" not in assets.lower()
+
+
+def test_schema_persists_owner_scoped_fsm_state_for_webhooks() -> None:
+    sql = _migration_sql()
+    fsm = _table_body(sql, "fsm_states")
+
+    assert "owner_telegram_user_id BIGINT NOT NULL" in fsm
+    assert "data JSONB NOT NULL" in fsm
+    assert "PRIMARY KEY" in fsm
+    assert "FOREIGN KEY (owner_telegram_user_id)" in fsm
 
 
 def test_search_projection_matches_the_approved_mvp_scope() -> None:

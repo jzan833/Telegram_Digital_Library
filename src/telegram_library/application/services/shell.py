@@ -132,6 +132,12 @@ class ShellApplicationService:
         self._content_tasks.add(task)
         task.add_done_callback(self._content_tasks.discard)
 
+    async def wait_for_background_work(self) -> None:
+        """Wait for deferred content saves before a webhook request is closed."""
+        if not self._content_tasks:
+            return
+        await asyncio.gather(*tuple(self._content_tasks), return_exceptions=True)
+
     async def _complete_content_save(
         self,
         message: Message,

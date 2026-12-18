@@ -14,6 +14,11 @@ Apply `0003_add_pdf_content_kind.sql` after `0002` when upgrading an existing
 database. It extends the `library_items.content_kind` check so PDF uploads can
 be saved as `pdf`; fresh installs already include `pdf` in `0001`.
 
+Apply `0004_add_fsm_state_storage.sql` when upgrading an existing database.
+It adds owner-scoped PostgreSQL-backed aiogram conversation state, which is
+required by stateless webhook deployments such as Vercel. Fresh installs get
+the same table from `0001` and its RLS policy from `0002`.
+
 The schema uses `users.telegram_user_id` as the ownership identity. Every
 tenant-owned table also stores `owner_telegram_user_id`; relationships between
 owned rows use composite foreign keys containing that owner ID. This prevents a

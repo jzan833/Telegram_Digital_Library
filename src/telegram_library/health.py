@@ -48,7 +48,7 @@ async def _handle_request(reader: StreamReader, writer: StreamWriter) -> None:
 
 
 async def start_health_server(host: str, port: int) -> asyncio.Server:
-    """Start the liveness endpoint used by Render and future monitoring."""
+    """Start the local polling liveness endpoint and future monitoring."""
     return await asyncio.start_server(_handle_request, host, port)
 
 

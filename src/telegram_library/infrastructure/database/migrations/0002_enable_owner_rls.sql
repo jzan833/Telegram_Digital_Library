@@ -21,6 +21,13 @@ CREATE POLICY users_owner_isolation ON users
     USING (telegram_user_id = public.current_telegram_user_id())
     WITH CHECK (telegram_user_id = public.current_telegram_user_id());
 
+ALTER TABLE fsm_states ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fsm_states FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS fsm_states_owner_isolation ON fsm_states;
+CREATE POLICY fsm_states_owner_isolation ON fsm_states
+    USING (owner_telegram_user_id = public.current_telegram_user_id())
+    WITH CHECK (owner_telegram_user_id = public.current_telegram_user_id());
+
 ALTER TABLE library_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE library_items FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS library_items_owner_isolation ON library_items;

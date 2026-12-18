@@ -47,14 +47,14 @@ htmlcov/
 *.sqlite-shm
 *.sqlite-wal
 
-# Keep SQL migrations available to deployment builds.
-migrations/
-!src/telegram_library/infrastructure/database/migrations/
-!src/telegram_library/infrastructure/database/migrations/*.sql
-!src/telegram_library/infrastructure/database/migrations/README.md
+# SQL migration files are source code and must stay tracked for Neon/Vercel
+# deployments. Local database files and secrets are ignored above.
 
 # Logs
 *.log
 
-docs/
+# Keep planning/status documents tracked while other generated docs stay ignored.
+docs/*
+!docs/IMPLEMENTATION_PLAN.md
+!docs/PROGRESS.md
 AGENTS.md

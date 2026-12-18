@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/telegram.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{tests/**,__tests__/**,**/*.test.py,fixtures/**,**/__pycache__/**}"
+    },
+    "api/health.py": {
+      "excludeFiles": "{tests/**,__tests__/**,**/*.test.py,fixtures/**,**/__pycache__/**}"
+    }
+  }
+}

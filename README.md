@@ -56,35 +56,72 @@ The MVP intentionally does not use AI, OCR, external file storage, or backup
 services. Telegram remains the file host and PostgreSQL remains the metadata
 store.
 
-## Deploy to Render
+## Deploy to Vercel
 
-The repository includes `render.yaml` for one Render Web Service on the free
-plan. The service keeps the current Telegram long-polling transport and also
-opens a private-data-free HTTP liveness endpoint at `/healthz` for Render
-health checks. `PORT` is supplied by Render; `HEALTH_HOST=0.0.0.0` is set by
-the Blueprint so the service can receive the health check.
+Vercel uses serverless Python Functions, so this deployment uses Telegram's
+HTTPS webhook transport instead of the local long-polling process. The webhook
+is `api/telegram.py`, the private-data-free liveness endpoint is
+`api/health.py`, and `vercel.json` limits the Telegram function to the Hobby
+plan's supported maximum duration.
 
-Before deploying:
+Vercel deployment steps:
 
-1. Push the repository to GitHub and create a Render Blueprint from it, or
-   create a Python Web Service using the commands in `render.yaml`.
-2. Set `TELEGRAM_BOT_TOKEN` and `DATABASE_URL` as secret environment values in
-   Render. Do not put either value in `render.yaml`, Git, or chat messages.
-3. Apply the SQL migrations in
-   `src/telegram_library/infrastructure/database/migrations/` to the Neon
-   database before starting the bot.
-4. Stop any local process polling the same bot token. Telegram allows only one
-   active long-polling process for a token.
-5. Deploy, open `https://<your-service>.onrender.com/healthz`, and confirm it
-   returns `ok`. Then send `/start` to the bot.
+1. Push this repository to GitHub. Do not commit `.env`, bot tokens, database
+   URLs, or webhook secrets.
+2. In Vercel, choose **Add New → Project**, import the GitHub repository, and
+   deploy from the repository root. Vercel automatically detects the root
+   `api/` Python Functions.
+3. In **Project Settings → Environment Variables**, add these values for
+   **Production**:
 
-The health endpoint is a liveness check only: it does not query PostgreSQL,
-return Telegram data, or reveal configuration. UptimeRobot setup is deferred
-to Task 9.2 and must use `/healthz` without committing monitoring credentials.
+   - `TELEGRAM_BOT_TOKEN` — the BotFather token.
+   - `DATABASE_URL` — the pooled Neon/PostgreSQL connection URL.
+   - `TELEGRAM_WEBHOOK_SECRET` — a private random value containing only letters,
+     numbers, `_`, or `-`.
+   - `DATABASE_POOL_SIZE=1`
+   - `DATABASE_MAX_OVERFLOW=0`
+   - `APP_ENV=production`
 
-Free hosting may restart or sleep the service, has limited CPU/memory, and
-does not provide durable local file storage. The bot stores files on Telegram,
-so the service must not write library files to disk. Keep one Render instance
-for long polling; multiple instances cause Telegram update conflicts. If the
-free plan is insufficient, first reduce MVP workload/scope or use the local
-polling fallback before considering paid hosting.
+4. Apply migrations `0001`, `0002`, `0003`, and `0004` from
+   `src/telegram_library/infrastructure/database/migrations/` to the database.
+   Migration `0004` is required for persistent category/search/tag/note flow
+   state on serverless instances.
+5. Deploy the Vercel project and copy its production URL, for example:
+   `https://your-project.vercel.app`.
+6. Stop every local process polling this bot token, then set the Telegram
+   webhook from a private PowerShell session:
+
+   ```powershell
+   $webhookUrl = "https://your-project.vercel.app/api/telegram"
+   Invoke-RestMethod `
+     -Method Post `
+     -Uri ("https://api.telegram.org/bot{0}/setWebhook" -f $env:TELEGRAM_BOT_TOKEN) `
+     -ContentType "application/x-www-form-urlencoded" `
+     -Body @{ url = $webhookUrl; secret_token = $env:TELEGRAM_WEBHOOK_SECRET }
+   ```
+
+7. Verify the deployment:
+
+   ```powershell
+   Invoke-WebRequest "https://your-project.vercel.app/api/health"
+   Invoke-RestMethod `
+     ("https://api.telegram.org/bot{0}/getWebhookInfo" -f $env:TELEGRAM_BOT_TOKEN)
+   ```
+
+   The health response must be `ok`, and `getWebhookInfo` must show the Vercel
+   `/api/telegram` URL without a recent error. Then send `/start` in Telegram.
+
+To return to local polling, remove the webhook first:
+
+```powershell
+Invoke-RestMethod `
+  -Method Post `
+  -Uri ("https://api.telegram.org/bot{0}/deleteWebhook" -f $env:TELEGRAM_BOT_TOKEN) `
+  -Body @{ drop_pending_updates = $false }
+```
+
+Vercel Functions are request-based and can cold-start or time out. The bot
+stores Telegram file IDs and metadata in PostgreSQL while file bytes remain on
+Telegram; no local disk is required. The webhook secret prevents arbitrary
+HTTP callers from submitting Telegram updates. Vercel webhook is the supported
+hosted deployment path.

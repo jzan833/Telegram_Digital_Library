@@ -1,6 +1,7 @@
 """Dispatcher construction and handler registration."""
 
 from aiogram import Dispatcher
+from aiogram.fsm.storage.base import BaseStorage
 
 from telegram_library.application.services.categories import CategoryService
 from telegram_library.application.services.items import ItemService
@@ -41,9 +42,10 @@ def create_dispatcher(
     category_service: CategoryService | None = None,
     library_browse_service: LibraryBrowseService | None = None,
     item_service: ItemService | None = None,
+    storage: BaseStorage | None = None,
 ) -> Dispatcher:
     """Create a dispatcher with application services and shared middleware."""
-    dispatcher = Dispatcher()
+    dispatcher = Dispatcher(storage=storage)
     dispatcher["application_service"] = application_service or ShellApplicationService()
     dispatcher["onboarding_service"] = onboarding_service
     dispatcher["tag_service"] = tag_service

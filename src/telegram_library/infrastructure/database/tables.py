@@ -18,7 +18,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 
 metadata = MetaData()
 
@@ -31,6 +31,39 @@ users = Table(
     Column("last_name", TEXT),
     Column("created_at", TIMESTAMP(timezone=True), nullable=False, server_default=text("now()")),
     Column("updated_at", TIMESTAMP(timezone=True), nullable=False, server_default=text("now()")),
+)
+
+fsm_states = Table(
+    "fsm_states",
+    metadata,
+    Column("owner_telegram_user_id", BIGINT, nullable=False),
+    Column("bot_id", BIGINT, nullable=False),
+    Column("chat_id", BIGINT, nullable=False),
+    Column("user_id", BIGINT, nullable=False),
+    Column("thread_id", BIGINT, nullable=False, server_default=text("0")),
+    Column("business_connection_id", TEXT, nullable=False, server_default=text("''")),
+    Column("destiny", TEXT, nullable=False),
+    Column("is_guest", BOOLEAN, nullable=False, server_default=text("false")),
+    Column("state", TEXT),
+    Column("data", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("updated_at", TIMESTAMP(timezone=True), nullable=False, server_default=text("now()")),
+    ForeignKeyConstraint(
+        ["owner_telegram_user_id"],
+        ["users.telegram_user_id"],
+        ondelete="CASCADE",
+        name="fk_fsm_states_owner",
+    ),
+    PrimaryKeyConstraint(
+        "owner_telegram_user_id",
+        "bot_id",
+        "chat_id",
+        "user_id",
+        "thread_id",
+        "business_connection_id",
+        "destiny",
+        "is_guest",
+        name="pk_fsm_states",
+    ),
 )
 
 library_items = Table(
