@@ -1547,7 +1547,8 @@ live and the remaining Telegram 500 investigation is instrumented safely.
 - Vercel CLI account access was verified without exposing secret values.
 - Production contains `TELEGRAM_BOT_TOKEN`, `DATABASE_URL`, and
   `TELEGRAM_WEBHOOK_SECRET` with Production scope.
-- Latest Production deployment `dpl_EW3qFsGSxA6EJPtWVWEyCyJo3BVr` is Ready and
+- Latest verified Production deployment `dpl_FN1pnmTDaeXq74KJFxou4dYhcBa4` is
+  Ready and
   aliased to `https://telegram-digital-library.vercel.app`.
 - The Production health endpoint returned `200 OK` with `ok`.
 
@@ -1593,6 +1594,7 @@ is the next manual check.
 - Production deployment `dpl_EW3qFsGSxA6EJPtWVWEyCyJo3BVr`: **Ready**.
 - Production health check: **200 OK**.
 
-**Next step:** Commit and push the same fix to `main`, allow the Git-connected
-Production deployment to finish, then send `/start` once to confirm the reply
-on the Git deployment as well.
+**Next step:** Commit `1690e73` is pushed to `main`, and the Git-connected
+Production deployment is Ready. Send `/start` once after this deployment and
+confirm the bot reply; the latest deployment has not received a Telegram
+request yet.
