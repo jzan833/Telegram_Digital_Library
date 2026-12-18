@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import sys
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -20,6 +21,23 @@ from telegram_library.config import Settings, load_settings  # noqa: E402
 from telegram_library.runtime import create_bot_runtime  # noqa: E402
 
 _MAX_UPDATE_BYTES = 4 * 1024 * 1024
+_LOGGER = logging.getLogger(__name__)
+
+
+def _safe_error_detail(error: Exception, settings: Settings | None = None) -> str:
+    """Return a bounded, redacted detail for fixed application RuntimeErrors."""
+    if not isinstance(error, RuntimeError):
+        return ""
+    detail = str(error).strip()[:240]
+    if settings is not None:
+        for secret in (
+            settings.telegram_bot_token,
+            settings.database_url,
+            settings.telegram_webhook_secret,
+        ):
+            if secret:
+                detail = detail.replace(secret, "[REDACTED]")
+    return detail
 
 
 async def _process_update(settings: Settings, payload: dict[str, Any]) -> None:
@@ -53,7 +71,11 @@ class handler(BaseHTTPRequestHandler):  # noqa: N801
     def do_POST(self) -> None:  # noqa: N802
         try:
             settings = load_settings()
-        except Exception:
+        except Exception as error:
+            _LOGGER.error(
+                "Telegram webhook configuration failed; error_type=%s",
+                type(error).__name__,
+            )
             self._respond(500, b"configuration error\n")
             return
 
@@ -73,9 +95,14 @@ class handler(BaseHTTPRequestHandler):  # noqa: N801
 
         try:
             asyncio.run(_process_update(settings, payload))
-        except Exception:
+        except Exception as error:
             # Telegram retries non-2xx responses; do not expose credentials or
             # database/Telegram internals in a public serverless response.
+            _LOGGER.error(
+                "Telegram webhook update processing failed; error_type=%s; error_detail=%s",
+                type(error).__name__,
+                _safe_error_detail(error, settings),
+            )
             self._respond(500, b"update processing failed\n")
             return
         self._respond(200, b"ok\n")

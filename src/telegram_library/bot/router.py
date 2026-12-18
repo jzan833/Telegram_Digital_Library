@@ -1,6 +1,8 @@
 """Dispatcher construction and handler registration."""
 
-from aiogram import Dispatcher
+from copy import deepcopy
+
+from aiogram import Dispatcher, Router
 from aiogram.fsm.storage.base import BaseStorage
 
 from telegram_library.application.services.categories import CategoryService
@@ -32,6 +34,20 @@ from telegram_library.bot.handlers import (
 from telegram_library.bot.middleware import TelegramUserContextMiddleware
 
 
+def _clone_handler_router(router: Router) -> Router:
+    """Create an unattached router for each dispatcher instance.
+
+    Handler modules expose one router so decorators can register callbacks at
+    import time. A Vercel warm function builds a dispatcher for every webhook
+    request, so attaching those module-level routers repeatedly raises
+    ``Router is already attached``. Cloning keeps handler registration reusable
+    while giving every dispatcher its own router tree.
+    """
+    cloned = deepcopy(router)
+    cloned._parent_router = None  # aiogram has no public detach operation.
+    return cloned
+
+
 def create_dispatcher(
     application_service: BotApplicationService | None = None,
     onboarding_service: OnboardingService | None = None,
@@ -56,16 +72,16 @@ def create_dispatcher(
     dispatcher["library_browse_service"] = library_browse_service
     dispatcher["item_service"] = item_service
     dispatcher.update.middleware(TelegramUserContextMiddleware())
-    dispatcher.include_router(start.router)
-    dispatcher.include_router(commands.router)
-    dispatcher.include_router(items.router)
-    dispatcher.include_router(categories.router)
-    dispatcher.include_router(tags.router)
-    dispatcher.include_router(favorites.router)
-    dispatcher.include_router(notes.router)
-    dispatcher.include_router(recent.router)
-    dispatcher.include_router(search.router)
-    dispatcher.include_router(types.router)
-    dispatcher.include_router(callbacks.router)
-    dispatcher.include_router(content.router)
+    dispatcher.include_router(_clone_handler_router(start.router))
+    dispatcher.include_router(_clone_handler_router(commands.router))
+    dispatcher.include_router(_clone_handler_router(items.router))
+    dispatcher.include_router(_clone_handler_router(categories.router))
+    dispatcher.include_router(_clone_handler_router(tags.router))
+    dispatcher.include_router(_clone_handler_router(favorites.router))
+    dispatcher.include_router(_clone_handler_router(notes.router))
+    dispatcher.include_router(_clone_handler_router(recent.router))
+    dispatcher.include_router(_clone_handler_router(search.router))
+    dispatcher.include_router(_clone_handler_router(types.router))
+    dispatcher.include_router(_clone_handler_router(callbacks.router))
+    dispatcher.include_router(_clone_handler_router(content.router))
     return dispatcher

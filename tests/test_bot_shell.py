@@ -9,6 +9,14 @@ def test_dispatcher_registers_message_and_callback_routes() -> None:
     assert "application_service" in dispatcher.workflow_data
 
 
+def test_dispatcher_can_be_created_for_multiple_webhook_requests() -> None:
+    first = create_dispatcher()
+    second = create_dispatcher()
+
+    assert first.resolve_used_update_types() == ["callback_query", "message"]
+    assert second.resolve_used_update_types() == ["callback_query", "message"]
+
+
 def test_library_flow_declares_future_multistep_states() -> None:
     assert LibraryFlow.searching.state.endswith(":searching")
     assert LibraryFlow.creating_category.state.endswith(":creating_category")

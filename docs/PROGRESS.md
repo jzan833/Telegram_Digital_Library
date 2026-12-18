@@ -1510,8 +1510,8 @@ Telegram manual check: restart the bot process, open `📁 စာကြည့်
 
 ### Task 9.1: Prepare Vercel webhook deployment configuration
 
-**Status:** Complete in code and documentation; external Vercel deployment
-remains manual until the user's account login and environment values are set.
+**Status:** Complete in code and documentation; the Production deployment is
+live and the remaining Telegram 500 investigation is instrumented safely.
 
 **What was implemented:**
 
@@ -1544,8 +1544,18 @@ remains manual until the user's account login and environment values are set.
 - Vercel config validation: `vercel.json`, `/api/telegram`, and `/api/health`
   routes are present and valid.
 - Configured Neon database: `fsm_states` exists with RLS enabled and forced.
-- Actual Vercel build reached account authentication but stopped because the
-  saved Vercel CLI login is expired; no deployment was created.
+- Vercel CLI account access was verified without exposing secret values.
+- Production contains `TELEGRAM_BOT_TOKEN`, `DATABASE_URL`, and
+  `TELEGRAM_WEBHOOK_SECRET` with Production scope.
+- Latest Production deployment `dpl_EW3qFsGSxA6EJPtWVWEyCyJo3BVr` is Ready and
+  aliased to `https://telegram-digital-library.vercel.app`.
+- The Production health endpoint returned `200 OK` with `ok`.
+
+**Live deployment check:** The production webhook reached the Function. The
+Vercel runtime log identified the repeated 500 cause as
+`Router is already attached to <Dispatcher ...>`. A warm serverless process was
+reusing module-level aiogram routers while building a new Dispatcher per
+request. The dispatcher now receives an unattached clone for every request.
 
 **Unresolved deployment decision:**
 
@@ -1556,3 +1566,33 @@ or deleting the Telegram webhook, never by running both at once.
 The next planned implementation is Task 9.2: document/configure basic
 UptimeRobot monitoring using Vercel's `/api/health` without committing
 credentials.
+
+### Live webhook 500 investigation
+
+**Status:** Diagnostic deployment complete; Telegram update-path verification
+is the next manual check.
+
+**What changed:**
+
+- Added safe Vercel log markers for configuration and update-processing
+  failures. RuntimeError details are bounded and configured secrets are
+  redacted.
+- Cloned module-level aiogram routers before attaching them to each Dispatcher,
+  preventing the warm-webhook `Router is already attached` failure.
+- Added `.vercelignore` for local caches, virtual environments, tests, and
+  local environment files so Windows cache permissions cannot block deploys.
+- Removed only the generated `.pytest_cache` and `.pytest-tmp` directories that
+  blocked the Vercel CLI upload; source code and database files were untouched.
+
+**Verification:**
+
+- Full local suite: **144 passed, 12 skipped**.
+- Ruff check: **passed**.
+- Ruff format check and mypy: **passed**.
+- `git diff --check`: **passed**.
+- Production deployment `dpl_EW3qFsGSxA6EJPtWVWEyCyJo3BVr`: **Ready**.
+- Production health check: **200 OK**.
+
+**Next step:** Commit and push the same fix to `main`, allow the Git-connected
+Production deployment to finish, then send `/start` once to confirm the reply
+on the Git deployment as well.

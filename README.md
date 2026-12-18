@@ -82,6 +82,10 @@ Vercel deployment steps:
    - `DATABASE_MAX_OVERFLOW=0`
    - `APP_ENV=production`
 
+   `TELEGRAM_WEBHOOK_SECRET` must be exactly the same private value in local
+   `.env`, Vercel Production Environment Variables, and the `setWebhook`
+   request. If these differ, the endpoint correctly returns `403 Forbidden`.
+
 4. Apply migrations `0001`, `0002`, `0003`, and `0004` from
    `src/telegram_library/infrastructure/database/migrations/` to the database.
    Migration `0004` is required for persistent category/search/tag/note flow
@@ -110,6 +114,12 @@ Vercel deployment steps:
 
    The health response must be `ok`, and `getWebhookInfo` must show the Vercel
    `/api/telegram` URL without a recent error. Then send `/start` in Telegram.
+
+If `getWebhookInfo` reports `401` or `403`, first check that the webhook URL is
+the production URL, not a preview URL with a random suffix, and then redeploy
+after correcting `TELEGRAM_WEBHOOK_SECRET` in the Vercel **Production**
+environment. The webhook handler intentionally rejects missing or mismatched
+secret headers.
 
 To return to local polling, remove the webhook first:
 
