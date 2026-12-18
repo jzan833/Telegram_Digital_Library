@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from telegram_library.application.policies import (
@@ -24,6 +24,11 @@ from telegram_library.infrastructure.database.tables import (
     tags,
     telegram_assets,
 )
+
+
+def _escape_like_pattern(value: str) -> str:
+    """Escape SQL LIKE wildcards so a one-character search stays literal."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 class SearchRepository(Repository):
@@ -103,6 +108,17 @@ class SearchRepository(Repository):
         limit, offset = require_pagination(limit, offset)
         ts_query = func.plainto_tsquery("simple", query)
         rank = func.ts_rank_cd(item_search.c.search_vector, ts_query).label("rank")
+        like_pattern = f"%{_escape_like_pattern(query)}%"
+        searchable_columns = (
+            item_search.c.filename,
+            item_search.c.caption,
+            item_search.c.url,
+            item_search.c.plain_text,
+            item_search.c.notes,
+            item_search.c.category_names,
+            item_search.c.tag_names,
+            library_items.c.content_kind,
+        )
         result = await self._execute(
             select(item_search, library_items.c.content_kind, library_items.c.created_at, rank)
             .join(
@@ -112,7 +128,7 @@ class SearchRepository(Repository):
             )
             .where(
                 item_search.c.owner_telegram_user_id == owner_id,
-                item_search.c.search_vector.op("@@")(ts_query),
+                or_(*(column.ilike(like_pattern, escape="\\") for column in searchable_columns)),
             )
             .order_by(desc(rank), desc(library_items.c.created_at), desc(item_search.c.item_id))
             .limit(limit)

@@ -576,6 +576,7 @@ class ShellApplicationService:
                         reply_markup=category_detail_keyboard(
                             view.parent,
                             view.items,
+                            children=view.children,
                             page=view.page,
                             has_next=view.has_next,
                         ),
@@ -717,10 +718,18 @@ def _category_page_text(view: CategoryView) -> str:
     title = (
         category_display_name(view.parent)
         if view.parent is not None
-        else messages.CATEGORY_ROOT_LABEL
+        else messages.CATEGORY_LIST_TITLE
     )
     path = _category_path_text(view)
     sections: list[str] = []
+    if view.parent is None:
+        folder_count = sum(1 for category in view.children if not category.get("is_system"))
+        sections.extend(
+            [
+                messages.CATEGORY_DEFAULT_HINT,
+                messages.CATEGORY_FOLDER_COUNT.format(count=folder_count),
+            ]
+        )
     if view.items:
         sections.append(
             f"{messages.FOLDER_ITEMS_HEADER} {messages.FOLDER_COUNT.format(count=len(view.items))}"
@@ -779,6 +788,7 @@ async def _edit_category_detail(message: Message | InaccessibleMessage, view: Ca
             reply_markup=category_detail_keyboard(
                 view.parent,
                 view.items,
+                children=view.children,
                 page=view.page,
                 has_next=view.has_next,
             ),

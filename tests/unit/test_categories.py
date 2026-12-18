@@ -215,6 +215,19 @@ async def test_category_creation_is_owner_bound_and_supports_nesting() -> None:
 
 
 @pytest.mark.asyncio
+async def test_inbox_cannot_contain_new_subfolders() -> None:
+    database = FakeDatabase()
+    service = CategoryService(database)  # type: ignore[arg-type]
+
+    with pytest.raises(ProtectedCategoryError, match="cannot contain subfolders"):
+        await service.create(
+            OWNER_ID,
+            name="Not inside Inbox",
+            parent_category_id=database.work.categories.inbox["id"],
+        )
+
+
+@pytest.mark.asyncio
 async def test_deleting_category_moves_children_to_inbox_in_one_service_flow() -> None:
     database = FakeDatabase()
     service = CategoryService(database)  # type: ignore[arg-type]
@@ -334,15 +347,26 @@ def test_category_keyboard_contains_owner_validated_actions() -> None:
 
     detail = category_detail_keyboard(database.work.categories.parent)
     detail_callbacks = [button.callback_data for row in detail.inline_keyboard for button in row]
-    assert f"category:enter:{database.work.categories.parent['id']}" in detail_callbacks
     assert f"category:create:{database.work.categories.parent['id']}" in detail_callbacks
     assert f"category:rename:{database.work.categories.parent['id']}" in detail_callbacks
     assert f"category:delete:{database.work.categories.parent['id']}" in detail_callbacks
+
+    child = {**database.work.categories.parent, "id": uuid4(), "name": "Algebra"}
+    nested_detail = category_detail_keyboard(
+        database.work.categories.parent,
+        children=[child],
+    )
+    nested_callbacks = [
+        button.callback_data for row in nested_detail.inline_keyboard for button in row
+    ]
+    assert f"category:detail:{child['id']}" in nested_callbacks
 
     inbox_detail = category_detail_keyboard(database.work.categories.inbox)
     inbox_callbacks = [
         button.callback_data for row in inbox_detail.inline_keyboard for button in row
     ]
+    assert f"category:create:{database.work.categories.inbox['id']}" not in inbox_callbacks
+    assert f"category:enter:{database.work.categories.inbox['id']}" not in inbox_callbacks
     assert f"category:rename:{database.work.categories.inbox['id']}" not in inbox_callbacks
     assert f"category:delete:{database.work.categories.inbox['id']}" not in inbox_callbacks
 
@@ -361,6 +385,9 @@ def test_category_page_does_not_show_uuid_instructions_to_users() -> None:
     page = _category_page_text(view)
 
     assert str(database.work.categories.parent["id"]) not in page
+    assert messages.CATEGORY_LIST_TITLE in page
+    assert messages.CATEGORY_FOLDER_COUNT.format(count=1) in page
+    assert page.count(messages.CATEGORY_LIST_TITLE) == 1
     markup = category_keyboard(view)
     visible_text = " ".join(button.text for row in markup.inline_keyboard for button in row)
     assert database.work.categories.parent["name"] in visible_text
@@ -410,7 +437,8 @@ def test_inbox_uses_a_clear_unsorted_label_in_user_facing_navigation() -> None:
     )
 
     assert messages.CATEGORY_INBOX_LABEL in visible_text
-    assert "Inbox" not in visible_text
+    assert "Inbox" in visible_text
+    assert "Default" in visible_text
     assert messages.CATEGORY_INBOX_LABEL in page
 
 
@@ -442,6 +470,8 @@ def test_item_category_picker_hides_item_and_category_id_steps() -> None:
     assert messages.NOTE_LIST_BUTTON not in action_texts
     assert messages.FAVORITE_ADD_BUTTON not in action_texts
     assert messages.ITEM_DELETE_BUTTON in action_texts
+    callbacks = [button.callback_data for row in actions.inline_keyboard for button in row]
+    assert f"tag:add-item:{item_id}" in callbacks
     assert any(database.work.categories.parent["name"] in text for text in picker_texts)
     assert item_id not in " ".join(picker_texts)
 

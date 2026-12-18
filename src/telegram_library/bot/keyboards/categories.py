@@ -24,7 +24,7 @@ def category_display_name(category: dict[str, Any]) -> str:
 
 
 def _folder_label(category: dict[str, Any]) -> str:
-    """Keep the system inbox icon-only while retaining user folder names."""
+    """Show the system Inbox label and keep user folders visually consistent."""
     if category.get("is_system"):
         return category_display_name(category)
     return f"📂 {category_display_name(category)}"
@@ -102,14 +102,15 @@ def category_keyboard(view: CategoryView) -> InlineKeyboardMarkup:
                 )
             ]
         )
-    rows.append(
-        [
-            InlineKeyboardButton(
-                text=messages.ITEM_HOME_BUTTON,
-                callback_data="flow:cancel",
-            )
-        ]
-    )
+    if view.parent is not None:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=messages.ITEM_HOME_BUTTON,
+                    callback_data="flow:cancel",
+                )
+            ]
+        )
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -117,25 +118,13 @@ def category_detail_keyboard(
     category: dict[str, Any],
     items: list[dict[str, Any]] | None = None,
     *,
+    children: list[dict[str, Any]] | None = None,
     page: int = 1,
     has_next: bool = False,
 ) -> InlineKeyboardMarkup:
     """Build folder actions and readable item buttons without exposing UUIDs."""
     category_id = _category_id(category)
-    rows: list[list[InlineKeyboardButton]] = [
-        [
-            InlineKeyboardButton(
-                text=messages.CATEGORY_ENTER_BUTTON,
-                callback_data=f"category:enter:{category_id}",
-            )
-        ],
-        [
-            InlineKeyboardButton(
-                text=messages.CATEGORY_CREATE_BUTTON,
-                callback_data=f"category:create:{category_id}",
-            )
-        ],
-    ]
+    rows: list[list[InlineKeyboardButton]] = []
     if category.get("is_system"):
         rows.insert(
             0,
@@ -146,6 +135,24 @@ def category_detail_keyboard(
                 )
             ],
         )
+    else:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=messages.CATEGORY_CREATE_BUTTON,
+                    callback_data=f"category:create:{category_id}",
+                )
+            ]
+        )
+    rows.extend(
+        [
+            InlineKeyboardButton(
+                text=_folder_label(child),
+                callback_data=f"category:detail:{_category_id(child)}",
+            )
+        ]
+        for child in children or []
+    )
     if items:
         rows.append(
             [
@@ -243,7 +250,7 @@ def item_actions_keyboard(item_id: str) -> InlineKeyboardMarkup:
             [
                 InlineKeyboardButton(
                     text=messages.TAG_ITEM_BUTTON,
-                    callback_data=f"tag:item:{item_id}",
+                    callback_data=f"tag:add-item:{item_id}",
                 ),
             ],
             [

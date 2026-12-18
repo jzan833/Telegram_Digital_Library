@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 
 from telegram_library.application.services.search import SearchService
+from telegram_library.infrastructure.database.repositories.search import _escape_like_pattern
 
 OWNER_A = 930000001
 OWNER_B = 930000002
@@ -103,6 +104,22 @@ async def test_search_supports_projection_metadata_and_no_result_is_clear() -> N
     assert found.items[0]["caption"] == "filename caption URL note category tag"
     assert missing.success is True
     assert missing.items == []
+
+
+@pytest.mark.asyncio
+async def test_search_accepts_a_single_character_fragment() -> None:
+    row = result_row(OWNER_A, "www.redhope.site")
+    database = FakeDatabase({OWNER_A: [row]})
+    service = SearchService(database)  # type: ignore[arg-type]
+
+    result = await service.search(OWNER_A, "h")
+
+    assert result.success is True
+    assert result.items == [row]
+
+
+def test_search_like_pattern_escapes_wildcards() -> None:
+    assert _escape_like_pattern(r"100%_ready\now") == r"100\%\_ready\\now"
 
 
 @pytest.mark.asyncio

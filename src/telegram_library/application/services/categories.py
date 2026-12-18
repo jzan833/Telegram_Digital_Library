@@ -127,8 +127,12 @@ class CategoryService:
         async with self._database.transaction(owner_id) as work:
             if parsed_parent_id is None:
                 await work.categories.get_or_create_inbox(owner_id)
-            elif await work.categories.get_by_id(owner_id, parsed_parent_id) is None:
-                raise RecordNotFoundError("The requested parent category was not found.")
+            else:
+                parent = await work.categories.get_by_id(owner_id, parsed_parent_id)
+                if parent is None:
+                    raise RecordNotFoundError("The requested parent category was not found.")
+                if parent["is_system"]:
+                    raise ProtectedCategoryError("The system Inbox cannot contain subfolders.")
             return await work.categories.create(
                 owner_id,
                 name=name.strip(),

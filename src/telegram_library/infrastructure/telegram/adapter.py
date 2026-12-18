@@ -21,7 +21,11 @@ from telegram_library.domain.errors import (
     UnsupportedContentError,
 )
 
-_URL_PATTERN = re.compile(r"(?i)(?<!\w)(?:https?://|www\.)[^\s<>]+")
+_URL_PATTERN = re.compile(
+    r"(?i)(?<![\w@])(?:https?://|www\.)[^\s<>]+"
+    r"|(?<![\w@])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}"
+    r"(?:/[^\s<>]*)?"
+)
 
 
 class TelegramAdapter:

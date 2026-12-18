@@ -100,7 +100,6 @@ async def tag_callback(
         or not isinstance(callback_message, Message)
     ):
         return
-        return
 
     parts = (callback.data or "").split(":")
     action = parts[1] if len(parts) > 1 else ""
@@ -117,9 +116,11 @@ async def tag_callback(
         return
     if action == "add-item" and len(parts) == 3:
         item_id = _safe_uuid(parts[2])
-        if item_id is None or not (await tag_service.list_for_item(user.id, item_id)).success:
+        if item_id is None:
             await callback_message.answer(messages.TAG_ITEM_NOT_FOUND)
             return
+        # The saved-item button should open the input prompt immediately. The
+        # item is owner-validated again when the tag is assigned after input.
         await state.clear()
         await state.update_data(tag_item_id=item_id)
         await state.set_state(LibraryFlow.adding_tag)

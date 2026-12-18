@@ -56,6 +56,47 @@ The latest UI pass restores short Burmese labels: `📁 စာကြည့်တ
 `🔎 ရှာရန်`, and `❓ သုံးနည်း`. Type folders are now inside the library root,
 matching a private Telegram channel folder flow.
 
+## Library UX, Search, and Fast Button Response
+
+**Status: Implemented and locally verified; deploy and Telegram smoke test are next.**
+
+This pass addresses the final simplified-library flow:
+
+- The Library root now shows one `📁 စာကြည့်တိုက်` title, a clear `📍 Root`
+  path, the default `📂 အမျိုးအစား` and `📥 Inbox` labels, and the current
+  user-folder count.
+- The Help and start guidance explain that content sent without selecting a
+  folder is saved automatically to `📥 Inbox (Default)`.
+- Inbox has no folder-create, rename, or delete controls. Incoming files still
+  save automatically to Inbox; user-created subject folders stay at the root.
+- Search now uses partial matching across item text, filename, URL, content
+  type, folder names, notes, and tags. One-character fragments and literal
+  `%`, `_`, or `\` query characters are handled safely.
+- The saved-item Tag button opens the tag prompt immediately; item ownership is
+  validated again when the tag is assigned.
+- Bare domains such as `www.redhope.site` are recognized as URL items when
+  sent by themselves.
+- Inline callbacks acknowledge Telegram before database work, and stale
+  callback `TelegramBadRequest` failures are logged safely and returned as
+  HTTP 200 for callback updates so Telegram does not retry them.
+
+**Verification:**
+
+- Full local suite: **150 passed, 12 skipped**.
+- Focused changed-area tests: **passed**.
+- Ruff check: **passed**.
+- Ruff format check: **passed**.
+- Mypy: **passed**.
+- Compileall and dependency check: **passed**.
+- `git diff --check`: **passed**.
+
+The remaining manual check is to deploy, open a fresh Library screen, press
+one current folder/type button, add a tag from a saved item, send
+`www.redhope.site`, and search with a single-character fragment. Exact end-to-
+end `0.2` second delivery cannot be guaranteed because Telegram network time,
+Vercel cold starts, and Neon latency are external; the callback spinner is
+stopped before those slower operations begin.
+
 ## Approved Phase 0 Decisions
 
 - Forwarded content from private chats, groups, and channels is accepted when Telegram delivers it to the bot.

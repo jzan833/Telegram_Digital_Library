@@ -188,6 +188,7 @@ async def test_ingestion_supports_photo_video_audio_voice_url_and_text() -> None
         )
     )
     url = make_message(text="https://example.com/library")
+    bare_url = make_message(text="www.redhope.site")
     text = make_message(text="plain text saved in my library")
 
     photo_content = adapter.extract_content(photo, telegram_update_id=1)
@@ -195,7 +196,8 @@ async def test_ingestion_supports_photo_video_audio_voice_url_and_text() -> None
     audio_content = adapter.extract_content(audio, telegram_update_id=3)
     voice_content = adapter.extract_content(voice, telegram_update_id=4)
     url_content = adapter.extract_content(url, telegram_update_id=5)
-    text_content = adapter.extract_content(text, telegram_update_id=6)
+    bare_url_content = adapter.extract_content(bare_url, telegram_update_id=6)
+    text_content = adapter.extract_content(text, telegram_update_id=7)
 
     assert photo_content.asset is not None
     assert photo_content.asset.file_id == "large"
@@ -205,6 +207,8 @@ async def test_ingestion_supports_photo_video_audio_voice_url_and_text() -> None
     assert voice_content.asset is not None and voice_content.asset.mime_type == "audio/ogg"
     assert url_content.content_kind is ContentKind.URL
     assert url_content.url == "https://example.com/library"
+    assert bare_url_content.content_kind is ContentKind.URL
+    assert bare_url_content.url == "www.redhope.site"
     assert text_content.content_kind is ContentKind.TEXT
     assert text_content.plain_text == "plain text saved in my library"
 
