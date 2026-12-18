@@ -1,0 +1,1 @@
+"""Burmese localization resources."""

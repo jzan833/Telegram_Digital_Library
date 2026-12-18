@@ -23,6 +23,7 @@ secrets/
 *.pem
 *.key
 
+
 # IDE
 .vscode/
 
@@ -45,6 +46,12 @@ htmlcov/
 *.sqlite-journal
 *.sqlite-shm
 *.sqlite-wal
+
+# Keep SQL migrations available to deployment builds.
+migrations/
+!src/telegram_library/infrastructure/database/migrations/
+!src/telegram_library/infrastructure/database/migrations/*.sql
+!src/telegram_library/infrastructure/database/migrations/README.md
 
 # Logs
 *.log

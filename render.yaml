@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: telegram-personal-digital-library
+    runtime: python
+    plan: free
+    buildCommand: python -m pip install .
+    startCommand: python -m telegram_library
+    healthCheckPath: /healthz
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: DATABASE_ECHO
+        value: "false"
+      - key: DATABASE_POOL_SIZE
+        value: "2"
+      - key: DATABASE_MAX_OVERFLOW
+        value: "2"
+      - key: HEALTH_HOST
+        value: 0.0.0.0
