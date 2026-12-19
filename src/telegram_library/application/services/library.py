@@ -24,6 +24,7 @@ CONTENT_TYPE_VIEWS: tuple[tuple[str, str], ...] = (
     ("voice", "🎙️ Voice များ"),
     ("url", "🔗 Link များ"),
     ("text", "💬 စာသား/Message များ"),
+    ("collection", "📦 အစုလိုက် Items"),
 )
 
 

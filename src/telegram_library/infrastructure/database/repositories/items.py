@@ -98,18 +98,17 @@ class LibraryItemRepository(Repository):
         if not content_kind.strip():
             raise ValueError("content kind must not be empty")
         limit, offset = require_pagination(limit, offset)
-        result = await self._execute(
-            select(library_items, telegram_assets.c.file_name.label("filename"))
-            .select_from(
-                library_items.outerjoin(
-                    telegram_assets,
-                    (
-                        telegram_assets.c.owner_telegram_user_id
-                        == library_items.c.owner_telegram_user_id
-                    )
-                    & (telegram_assets.c.item_id == library_items.c.id),
-                )
+        filename = (
+            select(func.coalesce(func.string_agg(telegram_assets.c.file_name, " "), ""))
+            .where(
+                telegram_assets.c.owner_telegram_user_id == owner_id,
+                telegram_assets.c.item_id == library_items.c.id,
+                telegram_assets.c.file_name.is_not(None),
             )
+            .scalar_subquery()
+        )
+        statement = (
+            select(library_items, filename.label("filename"))
             .where(
                 library_items.c.owner_telegram_user_id == owner_id,
                 _content_kind_filter(content_kind),
@@ -118,7 +117,39 @@ class LibraryItemRepository(Repository):
             .limit(limit)
             .offset(offset)
         )
+        if content_kind in {"pdf", "file"}:
+            statement = statement.select_from(
+                library_items.outerjoin(
+                    telegram_assets,
+                    (
+                        telegram_assets.c.owner_telegram_user_id
+                        == library_items.c.owner_telegram_user_id
+                    )
+                    & (telegram_assets.c.item_id == library_items.c.id),
+                )
+            ).distinct(library_items.c.id)
+        result = await self._execute(statement)
         return self._mappings(result)
+
+    async def get_by_media_group(
+        self,
+        owner_telegram_user_id: int,
+        *,
+        chat_id: int,
+        media_group_id: str,
+    ) -> dict[str, Any] | None:
+        """Find one owner-scoped collection created from a Telegram album."""
+        owner_id = self._require_owner(owner_telegram_user_id)
+        if chat_id == 0 or not media_group_id.strip():
+            raise ValueError("media group identity must not be empty")
+        result = await self._execute(
+            select(library_items).where(
+                library_items.c.owner_telegram_user_id == owner_id,
+                library_items.c.telegram_media_group_chat_id == chat_id,
+                library_items.c.telegram_media_group_id == media_group_id,
+            )
+        )
+        return self._mapping(result.mappings().first())
 
     async def create(
         self,
@@ -128,6 +159,8 @@ class LibraryItemRepository(Repository):
         caption: str | None = None,
         plain_text: str | None = None,
         url: str | None = None,
+        telegram_media_group_id: str | None = None,
+        telegram_media_group_chat_id: int | None = None,
     ) -> dict[str, Any]:
         self._require_transaction()
         owner_id = self._require_owner(owner_telegram_user_id)
@@ -141,6 +174,47 @@ class LibraryItemRepository(Repository):
                 caption=caption,
                 plain_text=plain_text,
                 url=url,
+                telegram_media_group_id=telegram_media_group_id,
+                telegram_media_group_chat_id=telegram_media_group_chat_id,
+            )
+            .returning(*library_items.c)
+        )
+        return dict(result.mappings().one())
+
+    async def append_collection_metadata(
+        self,
+        owner_telegram_user_id: int,
+        item_id: UUID | str,
+        *,
+        caption: str | None = None,
+        plain_text: str | None = None,
+        url: str | None = None,
+    ) -> dict[str, Any]:
+        """Append newly received group metadata without storing file bytes."""
+        self._require_transaction()
+        owner_id = self._require_owner(owner_telegram_user_id)
+        parsed_item_id = require_uuid(item_id, "item ID")
+        current = await self.get_by_id(owner_id, parsed_item_id)
+        if current is None:
+            raise RecordNotFoundError("The requested item was not found.")
+
+        def join_values(existing: object, new_value: str | None) -> str | None:
+            values = [str(existing).strip()] if existing else []
+            if new_value and new_value.strip():
+                values.append(new_value.strip())
+            return "\n".join(values) or None
+
+        result = await self._execute(
+            update(library_items)
+            .where(
+                library_items.c.owner_telegram_user_id == owner_id,
+                library_items.c.id == parsed_item_id,
+            )
+            .values(
+                caption=join_values(current.get("caption"), caption),
+                plain_text=join_values(current.get("plain_text"), plain_text),
+                url=join_values(current.get("url"), url),
+                updated_at=datetime.now(UTC),
             )
             .returning(*library_items.c)
         )

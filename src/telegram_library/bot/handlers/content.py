@@ -16,9 +16,10 @@ async def content_message(
 ) -> None:
     """Route supported and unsupported messages through the service boundary."""
     if event_update is None:
-        await application_service.handle_content(message)
+        await application_service.handle_content(message, media_group_id=message.media_group_id)
     else:
         await application_service.handle_content(
             message,
             telegram_update_id=event_update.update_id,
+            media_group_id=message.media_group_id,
         )

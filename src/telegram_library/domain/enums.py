@@ -15,6 +15,7 @@ class ContentKind(StrEnum):
     VOICE = "voice"
     URL = "url"
     TEXT = "text"
+    COLLECTION = "collection"
 
 
 class AssetKind(StrEnum):

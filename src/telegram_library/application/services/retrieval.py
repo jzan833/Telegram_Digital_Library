@@ -96,15 +96,18 @@ class RetrievalService:
                 await self.telegram.send_asset(
                     chat_id,
                     asset,
-                    caption=caption,
+                    caption=None if item.get("content_kind") == "collection" else caption,
                 )
-            return
+            if item.get("content_kind") != "collection":
+                return
 
         content = item.get("plain_text")
         if item.get("content_kind") == "url":
             content = content or item.get("url")
         if content:
             await self.telegram.send_text(chat_id, content)
+            return
+        if item.get("content_kind") == "collection" and details.assets:
             return
         raise TelegramDeliveryError("The item has no resendable Telegram content.")
 

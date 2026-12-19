@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import delete, desc, literal, select
+from sqlalchemy import delete, desc, func, literal, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from telegram_library.application.policies import require_uuid
@@ -46,8 +46,17 @@ class OrganizationRepository(Repository):
         """Return readable item metadata for one owner's category folder."""
         owner_id = self._require_owner(owner_telegram_user_id)
         parsed_category_id = require_uuid(category_id, "category ID")
+        filename = (
+            select(func.coalesce(func.string_agg(telegram_assets.c.file_name, " "), ""))
+            .where(
+                telegram_assets.c.owner_telegram_user_id == owner_id,
+                telegram_assets.c.item_id == library_items.c.id,
+                telegram_assets.c.file_name.is_not(None),
+            )
+            .scalar_subquery()
+        )
         result = await self._execute(
-            select(library_items, telegram_assets.c.file_name.label("filename"))
+            select(library_items, filename.label("filename"))
             .select_from(
                 library_items.join(
                     item_categories,
@@ -56,13 +65,6 @@ class OrganizationRepository(Repository):
                         == library_items.c.owner_telegram_user_id
                     )
                     & (item_categories.c.item_id == library_items.c.id),
-                ).outerjoin(
-                    telegram_assets,
-                    (
-                        telegram_assets.c.owner_telegram_user_id
-                        == library_items.c.owner_telegram_user_id
-                    )
-                    & (telegram_assets.c.item_id == library_items.c.id),
                 )
             )
             .where(

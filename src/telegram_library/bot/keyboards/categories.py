@@ -234,6 +234,7 @@ def _item_icon(item: dict[str, Any]) -> str:
         "voice": "🎙️",
         "url": "🔗",
         "text": "💬",
+        "collection": "📦",
     }.get(str(item.get("content_kind", "")), "📄")
 
 
@@ -245,6 +246,12 @@ def item_actions_keyboard(item_id: str) -> InlineKeyboardMarkup:
                 InlineKeyboardButton(
                     text=messages.ITEM_CATEGORY_BUTTON,
                     callback_data=f"item:category:{item_id}",
+                ),
+            ],
+            [
+                InlineKeyboardButton(
+                    text=messages.CATEGORY_CREATE_FOR_ITEM_BUTTON,
+                    callback_data=f"item:folder-new:{item_id}",
                 ),
             ],
             [

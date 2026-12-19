@@ -82,7 +82,7 @@ This pass addresses the final simplified-library flow:
 
 **Verification:**
 
-- Full local suite: **150 passed, 12 skipped**.
+- Full local suite: **153 passed, 12 skipped**.
 - Focused changed-area tests: **passed**.
 - Ruff check: **passed**.
 - Ruff format check: **passed**.
@@ -96,6 +96,36 @@ one current folder/type button, add a tag from a saved item, send
 end `0.2` second delivery cannot be guaranteed because Telegram network time,
 Vercel cold starts, and Neon latency are external; the callback spinner is
 stopped before those slower operations begin.
+
+## Grouped content and direct folder creation
+
+**Status: Implemented in code; migration and Telegram album smoke test remain.**
+
+- Telegram albums/media groups are stored as one owner/chat-scoped `📦`
+  collection item. The collection keeps multiple Telegram assets and message
+  references under one item, so folder/search results do not repeat one row per
+  photo or video.
+- Collection retrieval resends every stored asset and any grouped text/link
+  metadata. Folder and search item buttons use the `📦` icon so the item type is
+  visible before opening it.
+- Saved-item actions now include `📂 Folder အသစ်ထဲ သိမ်း`; entering a new folder
+  name creates the root folder and moves that item into it immediately.
+- Category/type queries aggregate asset filenames so a collection does not
+  produce duplicate folder rows.
+- Added migration `0005_add_media_collections.sql` for the media-group columns,
+  collection content kind, and the owner/chat/group uniqueness index.
+
+**Verification:**
+
+- Collection ingestion, retrieval, direct-folder action, and migration tests:
+  **41 passed** in the focused run.
+- Telegram API behavior note: only messages delivered with a shared
+  `media_group_id` can be safely grouped automatically. Arbitrary text/link
+  forwards without that identifier remain separate to avoid accidental merges.
+
+Before production use, apply migration `0005` in Neon, deploy, then send one
+Telegram photo/video album and verify that Library shows one `📦` row and that
+opening it resends all album members.
 
 ## Approved Phase 0 Decisions
 

@@ -80,6 +80,8 @@ library_items = Table(
     Column("caption", TEXT),
     Column("plain_text", TEXT),
     Column("url", TEXT),
+    Column("telegram_media_group_id", TEXT),
+    Column("telegram_media_group_chat_id", BIGINT),
     Column("created_at", TIMESTAMP(timezone=True), nullable=False, server_default=text("now()")),
     Column("updated_at", TIMESTAMP(timezone=True), nullable=False, server_default=text("now()")),
     Column("last_accessed_at", TIMESTAMP(timezone=True)),

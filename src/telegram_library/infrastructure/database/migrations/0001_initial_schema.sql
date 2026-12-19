@@ -54,7 +54,7 @@ CREATE TABLE library_items (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     owner_telegram_user_id BIGINT NOT NULL,
     content_kind TEXT NOT NULL CHECK (
-        content_kind IN ('pdf', 'document', 'file', 'photo', 'video', 'audio', 'voice', 'url', 'text')
+        content_kind IN ('pdf', 'document', 'file', 'photo', 'video', 'audio', 'voice', 'url', 'text', 'collection')
     ),
     caption TEXT,
     plain_text TEXT,

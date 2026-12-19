@@ -36,12 +36,14 @@ class FakeWork:
         self.duplicate = duplicate
         self.profile: dict[str, object] | None = None
         self.save_kwargs: dict[str, object] | None = None
+        self.group_save_kwargs: dict[str, object] | None = None
         self.save_calls = 0
         self.failed_events: list[dict[str, object]] = []
         self.users = SimpleNamespace(upsert=self.upsert_user)
         self.categories = SimpleNamespace(get_or_create_inbox=self.get_or_create_inbox)
         self.ingestion = SimpleNamespace(
             save_item=self.save_item,
+            save_media_group_item=self.save_media_group_item,
             record_failure=self.record_failure,
         )
 
@@ -59,6 +61,15 @@ class FakeWork:
         if self.duplicate:
             return {"duplicate": True, "item_id": self.item_id}
         return {"duplicate": False, "item": {"id": self.item_id}}
+
+    async def save_media_group_item(self, owner_id: int, **kwargs: object) -> dict[str, object]:
+        assert owner_id == OWNER_ID
+        self.group_save_kwargs = kwargs
+        return {
+            "duplicate": False,
+            "item": {"id": self.item_id},
+            "group_created": True,
+        }
 
     async def record_failure(
         self,
@@ -211,6 +222,41 @@ async def test_ingestion_supports_photo_video_audio_voice_url_and_text() -> None
     assert bare_url_content.url == "www.redhope.site"
     assert text_content.content_kind is ContentKind.TEXT
     assert text_content.plain_text == "plain text saved in my library"
+
+
+@pytest.mark.asyncio
+async def test_media_group_is_saved_as_one_collection_item() -> None:
+    work = FakeWork()
+    first = make_message(
+        message_id=20,
+        media_group_id="album-1",
+        photo=[PhotoSize(file_id="photo-1", file_unique_id="photo-u1", width=100, height=100)],
+    )
+    second = make_message(
+        message_id=21,
+        media_group_id="album-1",
+        video=Video(
+            file_id="video-1",
+            file_unique_id="video-u1",
+            width=640,
+            height=480,
+            duration=4,
+        ),
+    )
+
+    result = await IngestionService(FakeDatabase(work)).ingest_group(
+        [first, second],
+        telegram_update_ids=[2001, 2002],
+        media_group_id="album-1",
+    )
+
+    assert result.success is True
+    assert result.content_kind == ContentKind.COLLECTION.value
+    assert result.group_created is True
+    assert work.group_save_kwargs is not None
+    assert work.group_save_kwargs["media_group_id"] == "album-1"
+    assert len(work.group_save_kwargs["assets"]) == 2
+    assert len(work.group_save_kwargs["messages"]) == 2
 
 
 @pytest.mark.asyncio

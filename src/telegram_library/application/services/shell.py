@@ -49,6 +49,7 @@ class BotApplicationService(Protocol):
         message: Message,
         *,
         telegram_update_id: int | None = None,
+        media_group_id: str | None = None,
     ) -> None:
         """Handle a routed content message."""
 
@@ -104,6 +105,7 @@ class ShellApplicationService:
         self.favorite_service = favorite_service
         self.item_service = item_service
         self._content_tasks: set[asyncio.Task[None]] = set()
+        self._media_group_acknowledged: set[str] = set()
 
     async def handle_command(self, message: Message, command: str) -> None:
         responses = {
@@ -117,16 +119,27 @@ class ShellApplicationService:
         message: Message,
         *,
         telegram_update_id: int | None = None,
+        media_group_id: str | None = None,
     ) -> None:
         if self.ingestion_service is None:
             await message.answer(messages.CONTENT_PLACEHOLDER)
             return
-        processing_message = await message.answer(messages.CONTENT_SAVING)
+        media_group_key = (
+            f"{message.from_user.id if message.from_user else 0}:{message.chat.id}:{media_group_id}"
+            if media_group_id
+            else None
+        )
+        processing_message: Message | None = None
+        if media_group_key is None or media_group_key not in self._media_group_acknowledged:
+            processing_message = await message.answer(messages.CONTENT_SAVING)
+            if media_group_key is not None:
+                self._media_group_acknowledged.add(media_group_key)
         task = asyncio.create_task(
             self._complete_content_save(
                 message,
                 processing_message,
                 telegram_update_id=telegram_update_id,
+                media_group_id=media_group_id,
             )
         )
         self._content_tasks.add(task)
@@ -141,9 +154,10 @@ class ShellApplicationService:
     async def _complete_content_save(
         self,
         message: Message,
-        processing_message: Message,
+        processing_message: Message | None,
         *,
         telegram_update_id: int | None,
+        media_group_id: str | None,
     ) -> None:
         """Finish a save after the immediate Telegram acknowledgement was sent."""
         if self.ingestion_service is None:
@@ -152,6 +166,7 @@ class ShellApplicationService:
             result = await self.ingestion_service.ingest(
                 message,
                 telegram_update_id=telegram_update_id,
+                media_group_id=media_group_id,
             )
         except Exception:
             result = None
@@ -169,6 +184,14 @@ class ShellApplicationService:
                 else None
             )
 
+        if processing_message is None:
+            return
+        if media_group_id and result is not None and result.success and not result.group_created:
+            try:
+                await processing_message.delete()
+            except Exception:
+                pass
+            return
         try:
             await processing_message.edit_text(user_message, reply_markup=action_markup)
         except Exception:
@@ -209,6 +232,19 @@ class ShellApplicationService:
             await state.update_data(category_item_id=str(details.item["id"]))
             view = await self.category_service.browse(user.id)
             await _show_item_category_picker(callback_message, view)
+            return
+        if data.startswith("item:folder-new:"):
+            if self.category_service is None:
+                await callback_message.answer(messages.CATEGORY_OPERATION_FAILED)
+                return
+            item_id = data.removeprefix("item:folder-new:")
+            if not item_id:
+                await callback_message.answer(messages.ITEM_NOT_FOUND)
+                return
+            await state.clear()
+            await state.set_state(LibraryFlow.creating_category)
+            await state.update_data(category_parent_id=None, category_item_id=item_id)
+            await _prompt_category_input(callback_message, messages.CATEGORY_NAME_PROMPT)
             return
         if self.retrieval_service is None:
             await callback_message.answer(messages.ITEM_RETRIEVE_FAILED)
@@ -554,14 +590,25 @@ class ShellApplicationService:
         try:
             if current_state and current_state.endswith("creating_category"):
                 parent_id = data.get("category_parent_id")
-                await self.category_service.create(
+                created = await self.category_service.create(
                     user.id,
                     name=name,
                     parent_category_id=parent_id,
                 )
+                item_id = data.get("category_item_id")
+                if isinstance(item_id, str) and item_id:
+                    await self.category_service.move_item(
+                        user.id,
+                        item_id=item_id,
+                        category_id=created["id"],
+                    )
                 view = await self.category_service.browse(user.id, parent_id)
                 await state.clear()
-                await message.answer(messages.CATEGORY_CREATED)
+                await message.answer(
+                    messages.CATEGORY_CREATED_AND_ASSIGNED
+                    if isinstance(item_id, str) and item_id
+                    else messages.CATEGORY_CREATED
+                )
                 await _send_category_page(message, view)
                 return
             if current_state and current_state.endswith("renaming_category"):

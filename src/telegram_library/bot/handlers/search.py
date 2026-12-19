@@ -185,7 +185,7 @@ def _search_keyboard(
     ] + [
         [
             InlineKeyboardButton(
-                text=f"📄 {_result_label(item)}",
+                text=f"{_result_icon(item)} {_result_label(item)}",
                 callback_data=f"item:{item['item_id']}",
             )
         ]
@@ -236,6 +236,21 @@ def _result_label(item: dict[str, object]) -> str:
         if value:
             return _truncate(" ".join(str(value).split()), 48)
     return str(item.get("content_kind", "item"))
+
+
+def _result_icon(item: dict[str, object]) -> str:
+    return {
+        "pdf": "📕",
+        "document": "📕",
+        "file": "📎",
+        "photo": "🖼️",
+        "video": "🎬",
+        "audio": "🎧",
+        "voice": "🎙️",
+        "url": "🔗",
+        "text": "💬",
+        "collection": "📦",
+    }.get(str(item.get("content_kind", "")), "📄")
 
 
 def _truncate(value: str, max_length: int) -> str:

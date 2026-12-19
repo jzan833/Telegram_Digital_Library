@@ -19,6 +19,11 @@ It adds owner-scoped PostgreSQL-backed aiogram conversation state, which is
 required by stateless webhook deployments such as Vercel. Fresh installs get
 the same table from `0001` and its RLS policy from `0002`.
 
+Apply `0005_add_media_collections.sql` when upgrading an existing database.
+It adds owner/chat-scoped Telegram `media_group_id` metadata and permits one
+`collection` item to contain multiple Telegram-hosted assets and message
+references. This is used for Telegram albums and forwarded media groups.
+
 The schema uses `users.telegram_user_id` as the ownership identity. Every
 tenant-owned table also stores `owner_telegram_user_id`; relationships between
 owned rows use composite foreign keys containing that owner ID. This prevents a

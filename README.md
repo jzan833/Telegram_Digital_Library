@@ -86,10 +86,11 @@ Vercel deployment steps:
    `.env`, Vercel Production Environment Variables, and the `setWebhook`
    request. If these differ, the endpoint correctly returns `403 Forbidden`.
 
-4. Apply migrations `0001`, `0002`, `0003`, and `0004` from
+4. Apply migrations `0001`, `0002`, `0003`, `0004`, and `0005` from
    `src/telegram_library/infrastructure/database/migrations/` to the database.
    Migration `0004` is required for persistent category/search/tag/note flow
-   state on serverless instances.
+   state on serverless instances. Migration `0005` is required for grouped
+   Telegram album saves.
 5. Deploy the Vercel project and copy its production URL, for example:
    `https://your-project.vercel.app`.
 6. Stop every local process polling this bot token, then set the Telegram

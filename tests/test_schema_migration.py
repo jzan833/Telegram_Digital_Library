@@ -12,6 +12,7 @@ MIGRATION_PATH = (
 )
 RLS_MIGRATION_PATH = MIGRATION_PATH.with_name("0002_enable_owner_rls.sql")
 PDF_MIGRATION_PATH = MIGRATION_PATH.with_name("0003_add_pdf_content_kind.sql")
+COLLECTION_MIGRATION_PATH = MIGRATION_PATH.with_name("0005_add_media_collections.sql")
 
 
 EXPECTED_TABLES = {
@@ -41,6 +42,10 @@ def _rls_migration_sql() -> str:
 
 def _pdf_migration_sql() -> str:
     return PDF_MIGRATION_PATH.read_text(encoding="utf-8")
+
+
+def _collection_migration_sql() -> str:
+    return COLLECTION_MIGRATION_PATH.read_text(encoding="utf-8")
 
 
 def _table_body(sql: str, table_name: str) -> str:
@@ -156,6 +161,17 @@ def test_schema_allows_pdf_content_kind_for_existing_and_fresh_databases() -> No
     assert "'pdf'" in _table_body(initial_sql, "library_items")
     assert "DROP CONSTRAINT IF EXISTS library_items_content_kind_check" in upgrade_sql
     assert "content_kind IN ('pdf', 'document'" in upgrade_sql
+
+
+def test_schema_supports_one_owner_scoped_media_collection() -> None:
+    initial_sql = _migration_sql()
+    upgrade_sql = _collection_migration_sql()
+
+    assert "'collection'" in _table_body(initial_sql, "library_items")
+    assert "ADD COLUMN IF NOT EXISTS telegram_media_group_id TEXT" in upgrade_sql
+    assert "telegram_media_group_chat_id BIGINT" in upgrade_sql
+    assert "uq_library_items_owner_media_group" in upgrade_sql
+    assert "'collection'" in upgrade_sql
 
 
 def test_rls_migration_forces_owner_policies_on_every_tenant_table() -> None:

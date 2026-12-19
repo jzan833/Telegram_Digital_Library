@@ -115,6 +115,8 @@ schema contract:
 3. `0003_add_pdf_content_kind.sql` permits PDF items on upgraded databases.
 4. `0004_add_fsm_state_storage.sql` provides PostgreSQL-backed FSM state for
    serverless webhook instances.
+5. `0005_add_media_collections.sql` groups Telegram albums under one library
+   item and stores only Telegram file IDs and message references.
 
 For a new database, apply all migrations in order. For an existing database,
 apply any missing migrations in order before deploying application code that
@@ -225,6 +227,19 @@ When checking timing, use a new `/start`, then press one inline folder/type
 button. Compare the Vercel request duration and confirm that no new 500 or
 `TelegramBadRequest` entry appears. Do not repeatedly press an old button;
 open the current screen again after a deployment or a stale-message error.
+
+## Grouped Telegram content
+
+Telegram albums and forwarded media groups carry a `media_group_id`. The bot
+stores all messages from that group under one `📦` collection item, keeps the
+Telegram file IDs and message references, and resends the collection's media
+and saved text together. The folder and search views show it as one item rather
+than repeating one row per asset.
+
+Telegram does not provide one shared batch identifier for arbitrary separately
+sent text, links, and messages. Those messages remain separate items unless
+Telegram itself delivers them as a media group; guessing based on timing would
+silently merge unrelated user content.
 
 ## Security and ownership invariants
 

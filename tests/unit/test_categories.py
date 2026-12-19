@@ -472,6 +472,7 @@ def test_item_category_picker_hides_item_and_category_id_steps() -> None:
     assert messages.ITEM_DELETE_BUTTON in action_texts
     callbacks = [button.callback_data for row in actions.inline_keyboard for button in row]
     assert f"tag:add-item:{item_id}" in callbacks
+    assert f"item:folder-new:{item_id}" in callbacks
     assert any(database.work.categories.parent["name"] in text for text in picker_texts)
     assert item_id not in " ".join(picker_texts)
 

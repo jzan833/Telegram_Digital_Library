@@ -118,6 +118,36 @@ async def test_retrieve_media_uses_file_id_caption_and_updates_recent_timestamp(
 
 
 @pytest.mark.asyncio
+async def test_retrieve_collection_resends_all_assets_and_group_text() -> None:
+    item_id = uuid4()
+    item = {
+        "id": item_id,
+        "owner_telegram_user_id": OWNER_A,
+        "content_kind": "collection",
+        "caption": "📦 အစုလိုက်",
+        "plain_text": "a saved link",
+        "url": "www.example.com",
+    }
+    assets = [
+        {"asset_kind": "photo", "telegram_file_id": "photo-id"},
+        {"asset_kind": "video", "telegram_file_id": "video-id"},
+    ]
+    telegram = FakeTelegram()
+    service, work, _ = make_service(item, assets, telegram)
+
+    result = await service.retrieve(OWNER_A, item_id=item_id, chat_id=CHAT_ID)
+
+    assert result.success is True
+    assert [call[1]["telegram_file_id"] for call in telegram.asset_calls] == [
+        "photo-id",
+        "video-id",
+    ]
+    assert all(call[2] is None for call in telegram.asset_calls)
+    assert telegram.text_calls == [(CHAT_ID, "a saved link")]
+    assert work.touch_calls == [(OWNER_A, item_id)]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("content_kind", "plain_text", "url", "expected"),
     [

@@ -113,6 +113,7 @@ def _item_icon(item: dict[str, Any]) -> str:
         "voice": "🎙️",
         "url": "🔗",
         "text": "💬",
+        "collection": "📦",
     }.get(str(item.get("content_kind", "")), "📄")
 
 

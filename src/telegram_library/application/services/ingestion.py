@@ -39,6 +39,7 @@ class IngestionResult:
     item_id: UUID | None = None
     duplicate: bool = False
     content_kind: str | None = None
+    group_created: bool | None = None
     error_code: str | None = None
     user_message: str = messages.CONTENT_SAVE_FAILED
 
@@ -56,8 +57,17 @@ class IngestionService:
         *,
         telegram_update_id: int | None = None,
         owner_telegram_user_id: int | None = None,
+        media_group_id: str | None = None,
     ) -> IngestionResult:
         """Save one message without downloading or copying any Telegram file bytes."""
+        if media_group_id:
+            group_update_id = self._resolve_update_id(message, telegram_update_id)
+            return await self.ingest_group(
+                [message],
+                telegram_update_ids=[group_update_id],
+                media_group_id=media_group_id,
+                owner_telegram_user_id=owner_telegram_user_id,
+            )
         owner_id: int | None = None
         update_id: int | None = None
         profile: dict[str, str | None] | None = None
@@ -117,17 +127,136 @@ class IngestionService:
             await self._record_failure(owner_id, update_id, profile, "invalid_content")
             return self._failure("invalid_content", messages.CONTENT_SAVE_FAILED)
 
+    async def ingest_group(
+        self,
+        messages_to_save: list[Message],
+        *,
+        telegram_update_ids: list[int],
+        media_group_id: str,
+        owner_telegram_user_id: int | None = None,
+    ) -> IngestionResult:
+        """Append one Telegram media-group message to a single library item."""
+        owner_id: int | None = None
+        profile: dict[str, str | None] | None = None
+        update_ids = list(telegram_update_ids)
+        try:
+            if not messages_to_save or len(messages_to_save) != len(update_ids):
+                raise ContentIngestionError("Media group messages and update IDs must match.")
+            owner_id = self._resolve_owner(messages_to_save[0], owner_telegram_user_id)
+            for message in messages_to_save[1:]:
+                if self._resolve_owner(message, owner_id) != owner_id:
+                    raise OwnershipViolationError("The media group contains another owner.")
+            profile = self._profile(messages_to_save[0])
+            contents = [
+                self.telegram.extract_content(message, telegram_update_id=update_id)
+                for message, update_id in zip(messages_to_save, update_ids, strict=True)
+            ]
+            plain_text = self._group_plain_text(contents)
+            url = "\n".join(content.url for content in contents if content.url) or None
+            caption = messages.CONTENT_COLLECTION_CAPTION
+            assets = [
+                asset_payload
+                for content in contents
+                if (asset_payload := self._asset_payload(content)) is not None
+            ]
+            references = [
+                message_payload
+                for content in contents
+                if (message_payload := self._message_payload(content)) is not None
+            ]
+
+            async with self.database.transaction(owner_id) as work:
+                await work.users.upsert(owner_id, **profile)
+                inbox = await work.categories.get_or_create_inbox(owner_id)
+                saved = await work.ingestion.save_media_group_item(
+                    owner_id,
+                    telegram_update_ids=update_ids,
+                    media_group_id=media_group_id,
+                    media_group_chat_id=messages_to_save[0].chat.id,
+                    caption=caption,
+                    plain_text=plain_text,
+                    url=url,
+                    assets=assets,
+                    messages=references,
+                    category_id=inbox["id"],
+                    category_names=inbox["name"],
+                )
+
+            item_id = saved.get("item_id")
+            if item_id is None and saved.get("item") is not None:
+                item_id = saved["item"].get("id")
+            duplicate = bool(saved.get("duplicate"))
+            group_created = bool(saved.get("group_created"))
+            return IngestionResult(
+                success=True,
+                item_id=item_id,
+                duplicate=duplicate,
+                content_kind="collection",
+                group_created=group_created,
+                user_message=(
+                    messages.CONTENT_ALREADY_SAVED
+                    if duplicate
+                    else messages.CONTENT_COLLECTION_SAVED
+                ),
+            )
+        except ProtectedContentError:
+            await self._record_failures(owner_id, update_ids, profile, "protected")
+            return self._failure("protected", messages.CONTENT_PROTECTED)
+        except UnsupportedContentError:
+            await self._record_failures(owner_id, update_ids, profile, "unsupported")
+            return self._failure("unsupported", messages.CONTENT_UNSUPPORTED)
+        except MissingOwnerError:
+            return self._failure("missing_owner", messages.CONTENT_SAVE_FAILED)
+        except OwnershipViolationError:
+            return self._failure("owner_mismatch", messages.CONTENT_SAVE_FAILED)
+        except DatabaseApplicationError:
+            await self._record_failures(owner_id, update_ids, profile, "database")
+            return self._failure("database", messages.CONTENT_SAVE_FAILED)
+        except (ContentIngestionError, ValueError):
+            await self._record_failures(owner_id, update_ids, profile, "invalid_content")
+            return self._failure("invalid_content", messages.CONTENT_SAVE_FAILED)
+
     async def ingest_message(
         self,
         message: Message,
-        **kwargs: int | None,
+        *,
+        telegram_update_id: int | None = None,
+        owner_telegram_user_id: int | None = None,
+        media_group_id: str | None = None,
     ) -> IngestionResult:
         """Compatibility-oriented name for callers that use message terminology."""
-        return await self.ingest(message, **kwargs)
+        return await self.ingest(
+            message,
+            telegram_update_id=telegram_update_id,
+            owner_telegram_user_id=owner_telegram_user_id,
+            media_group_id=media_group_id,
+        )
 
     @staticmethod
     def _failure(error_code: str, user_message: str) -> IngestionResult:
         return IngestionResult(success=False, error_code=error_code, user_message=user_message)
+
+    async def _record_failures(
+        self,
+        owner_id: int | None,
+        update_ids: list[int],
+        profile: dict[str, str | None] | None,
+        error_code: str,
+    ) -> None:
+        """Record each update in a failed group without masking its safe result."""
+        for update_id in update_ids:
+            await self._record_failure(owner_id, update_id, profile, error_code)
+
+    @staticmethod
+    def _group_plain_text(contents: list[IncomingContent]) -> str | None:
+        parts: list[str] = []
+        for content in contents:
+            if content.caption:
+                parts.append(content.caption)
+            value = content.url if content.content_kind.value == "url" else content.plain_text
+            if value and value not in parts:
+                parts.append(value)
+        return "\n".join(parts) or None
 
     async def _record_failure(
         self,

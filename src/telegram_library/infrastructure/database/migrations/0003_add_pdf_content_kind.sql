@@ -8,7 +8,7 @@ ALTER TABLE library_items
 
 ALTER TABLE library_items
     ADD CONSTRAINT library_items_content_kind_check CHECK (
-        content_kind IN ('pdf', 'document', 'file', 'photo', 'video', 'audio', 'voice', 'url', 'text')
+        content_kind IN ('pdf', 'document', 'file', 'photo', 'video', 'audio', 'voice', 'url', 'text', 'collection')
     );
 
 COMMIT;
