@@ -1742,8 +1742,8 @@ next step.
 
 ### Collection completeness and media deduplication
 
-**Status:** Implemented and locally verified; Neon migration `0006` is required
-before production use of the new duplicate guard.
+**Status:** Implemented, Neon migration `0006` applied, and deployed to
+production.
 
 - Media-group collection creation now uses one atomic owner/chat/group lookup,
   so concurrent Telegram webhook deliveries append to the same collection
@@ -1758,11 +1758,11 @@ before production use of the new duplicate guard.
   appending the same value.
 
 **Verification:** Focused schema, ingestion, and retrieval tests: **25 passed**;
-Ruff check/format and mypy: **passed**. Full suite and production deployment
-verification remain before release.
+full local suite: **155 passed, 12 skipped**; Ruff check/format, mypy,
+compileall, and `git diff --check`: **passed**. Production deployment
+`dpl_DZGKt7ZjgTcBeGsh91pdi2uCxANW` is **Ready** and `/api/health` returned
+**200 OK**.
 
-**Next step:** Apply
-`src/telegram_library/infrastructure/database/migrations/0006_dedupe_collection_assets.sql`
-to Neon, then deploy and test one new mixed media album. Open the saved
+**Next step:** Send one new mixed media album in Telegram. Open the saved
 `📦 Collection` item and confirm every media appears once with the type summary
 on the first returned item.
