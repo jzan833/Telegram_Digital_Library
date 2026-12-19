@@ -203,7 +203,7 @@ class ShellApplicationService:
     async def handle_item_callback(self, callback: CallbackQuery, state: FSMContext) -> None:
         """Retrieve an item or open its owner-scoped category picker."""
         # Stop Telegram's button spinner before any remote database work.
-        await callback.answer()
+        await callback.answer(messages.UI_LOADING)
         user = callback.from_user
         callback_message = callback.message
         if user is None or callback_message is None:
@@ -220,8 +220,6 @@ class ShellApplicationService:
             if self.retrieval_service is None or self.category_service is None:
                 await callback_message.answer(messages.ITEM_RETRIEVE_FAILED)
                 return
-            if isinstance(callback_message, Message):
-                await callback_message.edit_text(messages.UI_LOADING)
             item_id = data.removeprefix("item:category:")
             details = await self.retrieval_service.get_details(user.id, item_id)
             if details is None:
@@ -253,16 +251,15 @@ class ShellApplicationService:
         if not item_id:
             await callback_message.answer(messages.ITEM_NOT_FOUND)
             return
-        loading_message = await callback_message.answer(messages.UI_LOADING)
         result = await self.retrieval_service.retrieve(
             user.id,
             item_id=item_id,
             chat_id=callback_message.chat.id,
         )
         if not result.success:
-            await loading_message.edit_text(result.user_message)
+            await callback_message.answer(result.user_message)
             return
-        await loading_message.edit_text(messages.ITEM_RETRIEVED)
+        await callback_message.answer(messages.ITEM_RETRIEVED)
         if result.details is not None and self.category_service is not None:
             await callback_message.answer(
                 messages.ITEM_ACTIONS,
@@ -360,8 +357,6 @@ class ShellApplicationService:
             return
         parts = data.split(":")
         action = parts[1] if len(parts) > 1 else ""
-        if action in {"root", "open", "select"} and isinstance(callback_message, Message):
-            await callback_message.edit_text(messages.UI_LOADING)
         try:
             if action == "cancel":
                 await state.clear()
@@ -460,7 +455,7 @@ class ShellApplicationService:
     async def handle_category_callback(self, callback: CallbackQuery, state: FSMContext) -> None:
         """Handle category browsing, actions, and the delete confirmation."""
         # A category query can require several remote PostgreSQL round trips.
-        await callback.answer()
+        await callback.answer(messages.UI_LOADING)
         user = callback.from_user
         callback_message = callback.message
         if self.category_service is None or user is None or callback_message is None:
@@ -470,22 +465,6 @@ class ShellApplicationService:
         parts = data.split(":")
         try:
             action = parts[1] if len(parts) > 1 else ""
-            if action in {
-                "root",
-                "open",
-                "enter",
-                "detail",
-                "confirm_delete",
-                "confirm_items",
-                "confirm_delete_items",
-                "cancel_delete",
-                "cancel_items",
-                "cancel_delete_items",
-            }:
-                if isinstance(callback_message, Message):
-                    await callback_message.edit_text(messages.UI_LOADING)
-                else:
-                    await callback_message.answer(messages.UI_LOADING)
             if action == "root":
                 view = await self.category_service.browse(user.id)
                 await _edit_category_page(callback_message, view)
@@ -679,7 +658,7 @@ class ShellApplicationService:
 
     async def handle_favorite_callback(self, callback: CallbackQuery) -> None:
         """Handle favorite action and page callbacks with owner validation in the service."""
-        await callback.answer()
+        await callback.answer(messages.UI_LOADING)
         user = callback.from_user
         target = callback.message
         if self.favorite_service is None or user is None or target is None:
@@ -693,26 +672,30 @@ class ShellApplicationService:
             except ValueError:
                 await target.answer(messages.FAVORITE_INVALID_PAGE)
                 return
-            loading_message = await target.answer(messages.UI_LOADING)
             result = await self.favorite_service.list_page(user.id, page=page)
-            await loading_message.edit_text(
-                self._favorite_list_message(result),
-                reply_markup=favorite_page_keyboard(
-                    result.favorites,
-                    page=result.page,
-                    has_next=result.has_next,
-                ),
+            text = self._favorite_list_message(result)
+            markup = favorite_page_keyboard(
+                result.favorites,
+                page=result.page,
+                has_next=result.has_next,
             )
+            if isinstance(target, Message):
+                await target.edit_text(text, reply_markup=markup)
+            else:
+                await target.answer(text, reply_markup=markup)
             return
 
         if action in {"add", "remove"} and len(parts) == 3:
-            loading_message = await target.answer(messages.UI_LOADING)
             result = (
                 await self.favorite_service.favorite(user.id, item_id=parts[2])
                 if action == "add"
                 else await self.favorite_service.unfavorite(user.id, item_id=parts[2])
             )
-            await loading_message.edit_text(self._favorite_mutation_message(result, action))
+            text = self._favorite_mutation_message(result, action)
+            if isinstance(target, Message):
+                await target.edit_text(text)
+            else:
+                await target.answer(text)
             return
 
         await target.answer(messages.STALE_ACTION)

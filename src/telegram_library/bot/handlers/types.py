@@ -40,7 +40,7 @@ async def type_menu_callback(
     library_browse_service: LibraryBrowseService | None,
 ) -> None:
     """Return from a type folder to the type menu."""
-    await callback.answer()
+    await callback.answer(messages.UI_LOADING)
     if library_browse_service is None or callback.message is None:
         if callback.message is not None:
             await callback.message.answer(messages.TYPE_FAILED)
@@ -55,17 +55,14 @@ async def type_open_callback(
 ) -> None:
     """Open the first page of one automatic type folder."""
     kind = (callback.data or "").removeprefix("type:open:")
-    await callback.answer()
-    loading_message = (
-        await callback.message.answer(messages.UI_LOADING) if callback.message is not None else None
-    )
+    await callback.answer(messages.UI_LOADING)
     await _send_type_page(
         callback.message,
         library_browse_service,
         callback.from_user.id,
         kind,
         page=1,
-        loading_message=loading_message,
+        loading_message=(callback.message if isinstance(callback.message, Message) else None),
     )
 
 
@@ -86,7 +83,7 @@ async def type_delete_callback(
         if content_kind not in dict(CONTENT_TYPE_VIEWS):
             await callback.answer(messages.TYPE_INVALID, show_alert=False)
             return
-        await callback.answer()
+        await callback.answer(messages.UI_LOADING)
         await _show_type_delete_confirmation(message, content_kind)
         return
     if len(parts) != 4:
@@ -94,7 +91,7 @@ async def type_delete_callback(
         return
     action, content_kind = parts[2], canonical_content_kind(parts[3])
     if action == "cancel":
-        await callback.answer()
+        await callback.answer(messages.UI_LOADING)
         await _send_type_page(
             message,
             library_browse_service,
@@ -106,7 +103,7 @@ async def type_delete_callback(
     if action != "confirm":
         await callback.answer(messages.STALE_ACTION, show_alert=True)
         return
-    await callback.answer()
+    await callback.answer(messages.UI_LOADING)
     result = await item_service.delete_content_kind(callback.from_user.id, content_kind)
     await message.answer(result.user_message, reply_markup=flow_cancel_keyboard())
 
@@ -126,17 +123,14 @@ async def type_page_callback(
     except ValueError:
         await callback.answer(messages.STALE_ACTION, show_alert=True)
         return
-    await callback.answer()
-    loading_message = (
-        await callback.message.answer(messages.UI_LOADING) if callback.message is not None else None
-    )
+    await callback.answer(messages.UI_LOADING)
     await _send_type_page(
         callback.message,
         library_browse_service,
         callback.from_user.id,
         parts[2],
         page=page,
-        loading_message=loading_message,
+        loading_message=(callback.message if isinstance(callback.message, Message) else None),
     )
 
 

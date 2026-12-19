@@ -90,7 +90,7 @@ async def tag_callback(
     tag_service: TagService | None,
 ) -> None:
     """Handle tag buttons without exposing tag IDs in the user flow."""
-    await callback.answer()
+    await callback.answer(messages.UI_LOADING)
     user = callback.from_user
     callback_message = callback.message
     if (
@@ -137,14 +137,13 @@ async def tag_callback(
         if tag_id is None:
             await callback_message.answer(messages.TAG_NOT_FOUND)
             return
-        loading_message = await callback_message.answer(messages.UI_LOADING)
         await _send_tag_detail(
             callback_message,
             tag_service,
             user.id,
             tag_id,
             page=1,
-            loading_message=loading_message,
+            loading_message=callback_message,
         )
         return
     if action == "items" and len(parts) == 4:
@@ -156,14 +155,13 @@ async def tag_callback(
         if tag_id is None or page < 1:
             await callback_message.answer(messages.TAG_NOT_FOUND)
             return
-        loading_message = await callback_message.answer(messages.UI_LOADING)
         await _send_tag_detail(
             callback_message,
             tag_service,
             user.id,
             tag_id,
             page=page,
-            loading_message=loading_message,
+            loading_message=callback_message,
         )
         return
     if action == "rename" and len(parts) == 3:

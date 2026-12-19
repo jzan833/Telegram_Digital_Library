@@ -21,7 +21,7 @@ async def cancel_command(message: Message, state: FSMContext) -> None:
 @router.callback_query(F.data == "flow:cancel")
 async def cancel_flow_callback(callback: CallbackQuery, state: FSMContext) -> None:
     """Cancel a guided flow from its inline back button."""
-    await callback.answer()
+    await callback.answer(messages.HOME_RETURNED)
     await state.clear()
     if callback.message is not None:
         await callback.message.answer(

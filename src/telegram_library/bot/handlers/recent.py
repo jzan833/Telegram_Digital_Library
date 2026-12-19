@@ -63,14 +63,13 @@ async def recent_page_callback(
         await callback.answer(messages.RECENT_INVALID_PAGE, show_alert=False)
         return
     user_id = callback.from_user.id if callback.from_user else None
-    await callback.answer()
-    loading_message = await callback_message.answer(messages.UI_LOADING)
+    await callback.answer(messages.UI_LOADING)
     await _send_recent_page(
         callback_message,
         recent_service,
         user_id,
         page,
-        loading_message=loading_message,
+        loading_message=(callback_message if isinstance(callback_message, Message) else None),
     )
 
 

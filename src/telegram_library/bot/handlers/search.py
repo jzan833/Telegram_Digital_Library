@@ -74,7 +74,7 @@ async def search_page_callback(
     category_service: CategoryService | None,
 ) -> None:
     """Render a search page using the query held in the user's FSM state."""
-    await callback.answer()
+    await callback.answer(messages.UI_LOADING)
     callback_message = callback.message
     page = _parse_page((callback.data or "").rsplit(":", 1)[-1])
     query = (await state.get_data()).get("search_query")
@@ -82,7 +82,6 @@ async def search_page_callback(
         if callback_message is not None:
             await callback_message.answer(messages.SEARCH_INVALID_PAGE)
         return
-    loading_message = await callback_message.answer(messages.UI_LOADING)
     await _send_search_page(
         callback_message,
         state,
@@ -91,7 +90,7 @@ async def search_page_callback(
         query,
         page=page,
         owner_id=callback.from_user.id,
-        loading_message=loading_message,
+        loading_message=(callback_message if isinstance(callback_message, Message) else None),
     )
 
 

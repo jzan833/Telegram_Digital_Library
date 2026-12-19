@@ -1766,3 +1766,26 @@ compileall, and `git diff --check`: **passed**. Production deployment
 **Next step:** Send one new mixed media album in Telegram. Open the saved
 `📦 Collection` item and confirm every media appears once with the type summary
 on the first returned item.
+
+### Fast inline-button acknowledgement and screen updates
+
+**Status:** Implemented and locally verified; production deployment is next.
+
+- Inline callbacks now show the existing `⏳ ဖွင့်နေပါတယ်...` acknowledgement
+  toast immediately, before database work.
+- Removed the extra loading-message send/edit pair from type, category, search,
+  recent, tag, favorite, and item navigation callbacks. The current screen is
+  updated once with the final result instead of creating another loading
+  message first.
+- `/start` sends the guide and menu before the onboarding database upsert in
+  the normal aiogram route as well as the Vercel fast path.
+- Home callbacks acknowledge with a visible home toast before returning to the
+  main reply keyboard.
+
+**Verification:** Full local suite: **155 passed, 12 skipped**. Ruff check and
+format, mypy, compileall, and `git diff --check`: **passed**.
+
+**Next step:** Deploy this commit and press one inline folder button, one type
+button, and one bottom menu button in Telegram. The inline button should show
+the loading toast immediately; the current screen should update once without a
+second loading message.

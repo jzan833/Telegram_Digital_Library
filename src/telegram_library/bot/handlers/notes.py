@@ -24,7 +24,7 @@ async def note_callback(
     note_service: NoteService | None,
 ) -> None:
     """Handle simple note buttons while keeping UUIDs internal to callbacks."""
-    await callback.answer()
+    await callback.answer(messages.UI_LOADING)
     user = callback.from_user
     callback_message = callback.message
     if note_service is None or user is None or callback_message is None:

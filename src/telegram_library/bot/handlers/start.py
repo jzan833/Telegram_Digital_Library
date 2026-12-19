@@ -23,6 +23,7 @@ async def start_command(
         await message.answer(messages.SERVICE_NOT_READY)
         return
 
+    await message.answer(messages.START_GUIDANCE, reply_markup=main_menu_keyboard())
     try:
         await onboarding_service.start(
             user.id,
@@ -32,9 +33,6 @@ async def start_command(
         )
     except DatabaseApplicationError:
         await message.answer(messages.ONBOARDING_ERROR)
-        return
-
-    await message.answer(messages.START_GUIDANCE, reply_markup=main_menu_keyboard())
 
 
 @router.message(Command("help"))

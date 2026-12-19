@@ -224,6 +224,12 @@ latency are external dependencies. A cold first request can still be slower;
 subsequent requests in the same warm worker should avoid the previous repeated
 runtime and connection setup cost.
 
+Inline buttons now use the callback acknowledgement itself as the immediate
+`⏳ ဖွင့်နေပါတယ်...` toast, then update the existing screen once the result is
+ready. This removes the extra loading-message send/edit pair from screen
+navigation and keeps the button response visible immediately. Reply-keyboard
+pages still show the loading message before their database query.
+
 When checking timing, use a new `/start`, then press one inline folder/type
 button. Compare the Vercel request duration and confirm that no new 500 or
 `TelegramBadRequest` entry appears. Do not repeatedly press an old button;

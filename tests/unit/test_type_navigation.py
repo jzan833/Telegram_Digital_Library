@@ -46,7 +46,8 @@ async def test_type_open_uses_clicking_user_as_owner() -> None:
     await type_open_callback(callback, service)  # type: ignore[arg-type]
 
     assert service.calls == [(777, "pdf", 1)]
-    callback.message.loading.edit_text.assert_awaited_once()
+    assert callback.answer.await_args.args[0] == messages.UI_LOADING
+    assert callback.message.loading.edit_text.await_count == 0
 
 
 @pytest.mark.asyncio
@@ -59,7 +60,7 @@ async def test_home_callback_returns_main_menu_message() -> None:
 
     await cancel_flow_callback(callback, state)  # type: ignore[arg-type]
 
-    callback.answer.assert_awaited_once_with()
+    callback.answer.assert_awaited_once_with(messages.HOME_RETURNED)
     state.clear.assert_awaited_once_with()
     callback.message.answer.assert_awaited_once()
     assert callback.message.answer.await_args.args[0] == messages.HOME_RETURNED
