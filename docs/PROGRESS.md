@@ -1769,7 +1769,7 @@ on the first returned item.
 
 ### Fast inline-button acknowledgement and screen updates
 
-**Status:** Implemented and locally verified; production deployment is next.
+**Status:** Implemented, locally verified, and deployed to production.
 
 - Inline callbacks now show the existing `⏳ ဖွင့်နေပါတယ်...` acknowledgement
   toast immediately, before database work.
@@ -1785,7 +1785,10 @@ on the first returned item.
 **Verification:** Full local suite: **155 passed, 12 skipped**. Ruff check and
 format, mypy, compileall, and `git diff --check`: **passed**.
 
-**Next step:** Deploy this commit and press one inline folder button, one type
-button, and one bottom menu button in Telegram. The inline button should show
-the loading toast immediately; the current screen should update once without a
-second loading message.
+Production deployment `dpl_FPepcrBrXbKeLCNYXX66mg58zQC6` is **Ready** and
+`/api/health` returned **200 OK**.
+
+**Next step:** Press one inline folder button, one type button, and one bottom
+menu button in Telegram. The inline button should show the loading toast
+immediately; the current screen should update once without a second loading
+message.
