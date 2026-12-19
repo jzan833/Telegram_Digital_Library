@@ -16,7 +16,7 @@ _SRC_ROOT = _PROJECT_ROOT / "src"
 if str(_SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(_SRC_ROOT))
 
-from aiogram.exceptions import TelegramBadRequest  # noqa: E402
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError  # noqa: E402
 from aiogram.types import Update  # noqa: E402
 
 from telegram_library.application.policies import DatabaseApplicationError  # noqa: E402
@@ -32,7 +32,7 @@ _LOGGER = logging.getLogger(__name__)
 
 def _safe_error_detail(error: Exception, settings: Settings | None = None) -> str:
     """Return bounded, redacted detail for known safe application failures."""
-    if not isinstance(error, (RuntimeError, TelegramBadRequest)):
+    if not isinstance(error, (RuntimeError, TelegramBadRequest, TelegramNetworkError)):
         return ""
     detail = str(error).strip()[:240]
     if settings is not None:
@@ -44,6 +44,19 @@ def _safe_error_detail(error: Exception, settings: Settings | None = None) -> st
             if secret:
                 detail = detail.replace(secret, "[REDACTED]")
     return detail
+
+
+def _process_with_network_retry(settings: Settings, payload: dict[str, Any]) -> None:
+    """Retry one transient Telegram API connection failure before returning 500."""
+    try:
+        _WEBHOOK_RUNTIME.process(settings, payload)
+    except TelegramNetworkError as error:
+        _LOGGER.warning(
+            "Telegram API network call failed; retrying once; error_type=%s; error_detail=%s",
+            type(error).__name__,
+            _safe_error_detail(error, settings),
+        )
+        _WEBHOOK_RUNTIME.process(settings, payload)
 
 
 def _start_update_details(payload: dict[str, Any]) -> dict[str, Any] | None:
@@ -172,7 +185,7 @@ class handler(BaseHTTPRequestHandler):  # noqa: N801
             return
 
         try:
-            _WEBHOOK_RUNTIME.process(settings, payload)
+            _process_with_network_retry(settings, payload)
         except TelegramBadRequest as error:
             _LOGGER.warning(
                 "Telegram rejected an update; error_type=%s; error_detail=%s",

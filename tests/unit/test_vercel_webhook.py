@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from aiogram.methods import SendMessage
 
 from api.telegram import (
@@ -65,6 +65,24 @@ def test_safe_error_detail_keeps_telegram_reason_without_secrets() -> None:
     detail = _safe_error_detail(error, settings)
 
     assert "message is not modified" in detail
+    assert "bot-token-secret" not in detail
+    assert "password" not in detail
+
+
+def test_safe_error_detail_includes_network_reason_without_secrets() -> None:
+    error = TelegramNetworkError(
+        method=SendMessage(chat_id=101, text="hello"),
+        message="ClientConnectorError: connection reset",
+    )
+    settings = Settings(
+        telegram_bot_token="bot-token-secret",
+        database_url="postgresql://user:password@host/db",
+        telegram_webhook_secret="webhook-secret",
+    )
+
+    detail = _safe_error_detail(error, settings)
+
+    assert "connection reset" in detail
     assert "bot-token-secret" not in detail
     assert "password" not in detail
 

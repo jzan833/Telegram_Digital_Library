@@ -198,6 +198,7 @@ Common symptoms:
 |---|---|
 | HTTP 403 from webhook | `TELEGRAM_WEBHOOK_SECRET` matches the Telegram `setWebhook` secret and Production environment. |
 | HTTP 500 from webhook | Vercel logs, database connectivity, migration state, and the safe application error type. |
+| `TelegramNetworkError` from webhook | The function logs the redacted client reason and retries the Telegram API update once; repeated failure returns 500 so Telegram can redeliver it. |
 | `TelegramBadRequest` from a screen button | Reopen the current folder/item screen if the button is old; verify the log reason. Stale callback failures return HTTP 200 and are not retried. |
 | Bot replies but guided flow resets | `fsm_states` exists, `0004` is applied, and its RLS policy is active. |
 | Search or organization data is missing | Owner ID, transaction commit, projection refresh, and RLS context. |

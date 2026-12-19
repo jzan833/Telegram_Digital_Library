@@ -1726,3 +1726,16 @@ next step.
 **Next step:** Deploy the latest commit, open the current Library screen, and
 press one inline folder/type button once. Confirm the screen changes and that
 Vercel shows no new 500 for that request.
+
+### Telegram network error hardening
+
+**Status:** Implemented and locally verified; Production deployment is the
+next step.
+
+- `TelegramNetworkError` now includes its bounded/redacted client reason in
+  the diagnostic log.
+- The webhook retries one transient Telegram API failure immediately. If the
+  retry also fails, it returns HTTP 500 so Telegram can redeliver the update;
+  update-id idempotency prevents duplicate saved items.
+- This addresses the transient production error at
+  `2026-12-19T14:53:36.591Z` without exposing the bot token or database URL.
