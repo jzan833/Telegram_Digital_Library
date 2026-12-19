@@ -127,6 +127,12 @@ Before production use, apply migration `0005` in Neon, deploy, then send one
 Telegram photo/video album and verify that Library shows one `📦` row and that
 opening it resends all album members.
 
+**Deployment verification (2026-12-19):** Neon migration `0005` was applied,
+commit `2eed796` was pushed to `main`, and Vercel Production deployment
+`dpl_7y5z3A12PaWLA9AeGjjxeaN3Uhg7` reached **Ready**. The production alias
+`https://telegram-digital-library.vercel.app/api/health` returned **200 OK**.
+Telegram album smoke testing is the remaining user-side check.
+
 ## Approved Phase 0 Decisions
 
 - Forwarded content from private chats, groups, and channels is accepted when Telegram delivers it to the bot.
