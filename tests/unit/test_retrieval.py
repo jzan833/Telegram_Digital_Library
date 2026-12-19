@@ -142,7 +142,8 @@ async def test_retrieve_collection_resends_all_assets_and_group_text() -> None:
         "photo-id",
         "video-id",
     ]
-    assert all(call[2] is None for call in telegram.asset_calls)
+    assert telegram.asset_calls[0][2] == "📦 Collection — 🖼️ Photo × 1 · 🎬 Video × 1"
+    assert telegram.asset_calls[1][2] is None
     assert telegram.text_calls == [(CHAT_ID, "a saved link")]
     assert work.touch_calls == [(OWNER_A, item_id)]
 

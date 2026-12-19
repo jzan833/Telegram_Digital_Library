@@ -1739,3 +1739,30 @@ next step.
   update-id idempotency prevents duplicate saved items.
 - This addresses the transient production error at
   `2026-12-19T14:53:36.591Z` without exposing the bot token or database URL.
+
+### Collection completeness and media deduplication
+
+**Status:** Implemented and locally verified; Neon migration `0006` is required
+before production use of the new duplicate guard.
+
+- Media-group collection creation now uses one atomic owner/chat/group lookup,
+  so concurrent Telegram webhook deliveries append to the same collection
+  instead of racing to create separate or incomplete rows.
+- Telegram asset references are idempotent per owner, item, and file ID;
+  repeated message references are also ignored. Migration `0006` removes old
+  duplicate assets before adding the database uniqueness guard.
+- Collection captions now summarize the complete content in one label, for
+  example `📦 Collection — 🖼️ Photo × 2 · 🎬 Video × 1`. Retrieval places this
+  label on the first returned media and sends every stored asset afterward.
+- Existing text/link captions inside a collection are kept without repeatedly
+  appending the same value.
+
+**Verification:** Focused schema, ingestion, and retrieval tests: **25 passed**;
+Ruff check/format and mypy: **passed**. Full suite and production deployment
+verification remain before release.
+
+**Next step:** Apply
+`src/telegram_library/infrastructure/database/migrations/0006_dedupe_collection_assets.sql`
+to Neon, then deploy and test one new mixed media album. Open the saved
+`📦 Collection` item and confirm every media appears once with the type summary
+on the first returned item.

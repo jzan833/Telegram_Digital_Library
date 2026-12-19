@@ -99,6 +99,8 @@ CREATE TABLE telegram_assets (
         FOREIGN KEY (owner_telegram_user_id, item_id)
         REFERENCES library_items (owner_telegram_user_id, id)
         ON DELETE CASCADE,
+    CONSTRAINT uq_telegram_assets_owner_item_file
+        UNIQUE (owner_telegram_user_id, item_id, telegram_file_id),
     CONSTRAINT uq_telegram_assets_owner_id
         UNIQUE (owner_telegram_user_id, id)
 );

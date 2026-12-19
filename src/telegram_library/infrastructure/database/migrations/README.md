@@ -24,6 +24,11 @@ It adds owner/chat-scoped Telegram `media_group_id` metadata and permits one
 `collection` item to contain multiple Telegram-hosted assets and message
 references. This is used for Telegram albums and forwarded media groups.
 
+Apply `0006_dedupe_collection_assets.sql` after `0005`. It removes duplicate
+Telegram file references created by older concurrent album deliveries and adds
+an owner/item/file uniqueness guard so a collection cannot store the same media
+twice.
+
 The schema uses `users.telegram_user_id` as the ownership identity. Every
 tenant-owned table also stores `owner_telegram_user_id`; relationships between
 owned rows use composite foreign keys containing that owner ID. This prevents a

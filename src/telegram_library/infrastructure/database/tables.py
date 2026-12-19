@@ -115,6 +115,12 @@ telegram_assets = Table(
         ondelete="CASCADE",
         name="fk_telegram_assets_item_owner",
     ),
+    UniqueConstraint(
+        "owner_telegram_user_id",
+        "item_id",
+        "telegram_file_id",
+        name="uq_telegram_assets_owner_item_file",
+    ),
     UniqueConstraint("owner_telegram_user_id", "id", name="uq_telegram_assets_owner_id"),
 )
 

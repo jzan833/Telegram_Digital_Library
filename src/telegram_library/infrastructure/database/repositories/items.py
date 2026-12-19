@@ -9,6 +9,7 @@ from uuid import UUID
 
 from sqlalchemy import and_, desc, func, insert, not_, or_, select, update
 from sqlalchemy import delete as sql_delete
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from telegram_library.application.policies import (
     RecordNotFoundError,
@@ -151,6 +152,48 @@ class LibraryItemRepository(Repository):
         )
         return self._mapping(result.mappings().first())
 
+    async def get_or_create_media_group(
+        self,
+        owner_telegram_user_id: int,
+        *,
+        chat_id: int,
+        media_group_id: str,
+        caption: str | None = None,
+        plain_text: str | None = None,
+        url: str | None = None,
+    ) -> tuple[dict[str, Any], bool]:
+        """Atomically return one collection row for a Telegram media group."""
+        self._require_transaction()
+        owner_id = self._require_owner(owner_telegram_user_id)
+        if chat_id == 0 or not media_group_id.strip():
+            raise ValueError("media group identity must not be empty")
+        result = await self._execute(
+            pg_insert(library_items)
+            .values(
+                owner_telegram_user_id=owner_id,
+                content_kind="collection",
+                caption=caption,
+                plain_text=plain_text,
+                url=url,
+                telegram_media_group_id=media_group_id,
+                telegram_media_group_chat_id=chat_id,
+            )
+            .on_conflict_do_nothing()
+            .returning(*library_items.c)
+        )
+        created = result.mappings().first()
+        if created is not None:
+            return dict(created), True
+
+        existing = await self.get_by_media_group(
+            owner_id,
+            chat_id=chat_id,
+            media_group_id=media_group_id,
+        )
+        if existing is None:
+            raise RuntimeError("The media collection could not be created or found.")
+        return existing, False
+
     async def create(
         self,
         owner_telegram_user_id: int,
@@ -199,8 +242,8 @@ class LibraryItemRepository(Repository):
             raise RecordNotFoundError("The requested item was not found.")
 
         def join_values(existing: object, new_value: str | None) -> str | None:
-            values = [str(existing).strip()] if existing else []
-            if new_value and new_value.strip():
+            values = [str(value).strip() for value in str(existing).split("\n") if value.strip()]
+            if new_value and new_value.strip() and new_value.strip() not in values:
                 values.append(new_value.strip())
             return "\n".join(values) or None
 
@@ -211,7 +254,9 @@ class LibraryItemRepository(Repository):
                 library_items.c.id == parsed_item_id,
             )
             .values(
-                caption=join_values(current.get("caption"), caption),
+                # Collection captions are refreshed from the complete asset
+                # list after each append, so do not grow duplicate labels.
+                caption=caption.strip() if caption and caption.strip() else current.get("caption"),
                 plain_text=join_values(current.get("plain_text"), plain_text),
                 url=join_values(current.get("url"), url),
                 updated_at=datetime.now(UTC),

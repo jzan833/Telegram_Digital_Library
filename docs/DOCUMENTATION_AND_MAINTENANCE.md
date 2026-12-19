@@ -242,6 +242,13 @@ sent text, links, and messages. Those messages remain separate items unless
 Telegram itself delivers them as a media group; guessing based on timing would
 silently merge unrelated user content.
 
+Collection writes are concurrency-safe. Each media-group row is created with
+an atomic owner/chat/group conflict guard, and each Telegram file reference is
+idempotent within its collection. Apply migration `0006_dedupe_collection_assets.sql`
+to remove duplicates created by older deployments and enforce the asset guard.
+When a collection is reopened, the first returned media includes a summary such
+as `📦 Collection — 🖼️ Photo × 2 · 🎬 Video × 1`, followed by every stored asset.
+
 ## Security and ownership invariants
 
 Any change to handlers, services, repositories, callbacks, FSM storage, or SQL

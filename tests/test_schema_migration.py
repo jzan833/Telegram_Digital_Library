@@ -13,6 +13,7 @@ MIGRATION_PATH = (
 RLS_MIGRATION_PATH = MIGRATION_PATH.with_name("0002_enable_owner_rls.sql")
 PDF_MIGRATION_PATH = MIGRATION_PATH.with_name("0003_add_pdf_content_kind.sql")
 COLLECTION_MIGRATION_PATH = MIGRATION_PATH.with_name("0005_add_media_collections.sql")
+ASSET_DEDUPE_MIGRATION_PATH = MIGRATION_PATH.with_name("0006_dedupe_collection_assets.sql")
 
 
 EXPECTED_TABLES = {
@@ -46,6 +47,10 @@ def _pdf_migration_sql() -> str:
 
 def _collection_migration_sql() -> str:
     return COLLECTION_MIGRATION_PATH.read_text(encoding="utf-8")
+
+
+def _asset_dedupe_migration_sql() -> str:
+    return ASSET_DEDUPE_MIGRATION_PATH.read_text(encoding="utf-8")
 
 
 def _table_body(sql: str, table_name: str) -> str:
@@ -172,6 +177,15 @@ def test_schema_supports_one_owner_scoped_media_collection() -> None:
     assert "telegram_media_group_chat_id BIGINT" in upgrade_sql
     assert "uq_library_items_owner_media_group" in upgrade_sql
     assert "'collection'" in upgrade_sql
+
+
+def test_collection_asset_migration_removes_and_blocks_duplicates() -> None:
+    sql = _asset_dedupe_migration_sql()
+
+    assert "ROW_NUMBER() OVER" in sql
+    assert "DELETE FROM telegram_assets" in sql
+    assert "uq_telegram_assets_owner_item_file" in sql
+    assert "ON CONFLICT" not in sql
 
 
 def test_rls_migration_forces_owner_policies_on_every_tenant_table() -> None:

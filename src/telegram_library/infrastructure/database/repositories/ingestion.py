@@ -42,6 +42,30 @@ class MessagePayload:
 class IngestionRepository(Repository):
     """Track Telegram update processing and retry identity."""
 
+    _COLLECTION_KIND_LABELS = {
+        "document": "📕 PDF/File",
+        "file": "📎 File",
+        "photo": "🖼️ Photo",
+        "video": "🎬 Video",
+        "audio": "🎧 Audio",
+        "voice": "🎙️ Voice",
+    }
+
+    @classmethod
+    def _collection_caption(cls, assets: list[dict[str, Any]]) -> str:
+        """Describe the complete collection once, including counts by type."""
+        counts: dict[str, int] = {}
+        for asset in assets:
+            kind = str(asset.get("asset_kind", "file"))
+            counts[kind] = counts.get(kind, 0) + 1
+        if not counts:
+            return "📦 Collection"
+        summary = " · ".join(
+            f"{cls._COLLECTION_KIND_LABELS.get(kind, kind)} × {count}"
+            for kind, count in counts.items()
+        )
+        return f"📦 Collection — {summary}"
+
     async def get_by_update_id(
         self,
         owner_telegram_user_id: int,
@@ -371,22 +395,15 @@ class IngestionRepository(Repository):
             )
             return {"duplicate": True, "item_id": item_id, "group_created": False}
 
-        item = await item_repository.get_by_media_group(
+        item, group_created = await item_repository.get_or_create_media_group(
             owner_id,
             chat_id=media_group_chat_id,
             media_group_id=media_group_id,
+            caption=caption,
+            plain_text=plain_text,
+            url=url,
         )
-        group_created = item is None
-        if item is None:
-            item = await item_repository.create(
-                owner_id,
-                content_kind="collection",
-                caption=caption,
-                plain_text=plain_text,
-                url=url,
-                telegram_media_group_id=media_group_id,
-                telegram_media_group_chat_id=media_group_chat_id,
-            )
+        if group_created:
             if category_id is not None:
                 await OrganizationRepository(self.session).assign_category(
                     owner_id,
@@ -425,6 +442,13 @@ class IngestionRepository(Repository):
                 telegram_message_id=reference.telegram_message_id,
                 message_date=reference.message_date,
             )
+
+        stored_assets = await asset_repository.list_for_item(owner_id, item["id"])
+        item = await item_repository.append_collection_metadata(
+            owner_id,
+            item["id"],
+            caption=self._collection_caption(stored_assets),
+        )
 
         await SearchRepository(self.session).refresh_for_item(owner_id, item["id"])
         for update_id in new_update_ids:

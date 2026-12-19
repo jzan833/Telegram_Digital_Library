@@ -92,11 +92,20 @@ class RetrievalService:
         item = details.item
         caption = item.get("caption")
         if details.assets:
-            for asset in details.assets:
+            collection_caption = (
+                self._collection_caption(details.assets)
+                if item.get("content_kind") == "collection"
+                else caption
+            )
+            for index, asset in enumerate(details.assets):
                 await self.telegram.send_asset(
                     chat_id,
                     asset,
-                    caption=None if item.get("content_kind") == "collection" else caption,
+                    caption=(
+                        (collection_caption if index == 0 else None)
+                        if item.get("content_kind") == "collection"
+                        else caption
+                    ),
                 )
             if item.get("content_kind") != "collection":
                 return
@@ -110,6 +119,26 @@ class RetrievalService:
         if item.get("content_kind") == "collection" and details.assets:
             return
         raise TelegramDeliveryError("The item has no resendable Telegram content.")
+
+    @staticmethod
+    def _collection_caption(assets: list[dict[str, Any]]) -> str:
+        """Build a useful fallback label for collections saved before summaries."""
+        labels = {
+            "document": "📕 PDF/File",
+            "file": "📎 File",
+            "photo": "🖼️ Photo",
+            "video": "🎬 Video",
+            "audio": "🎧 Audio",
+            "voice": "🎙️ Voice",
+        }
+        counts: dict[str, int] = {}
+        for asset in assets:
+            kind = str(asset.get("asset_kind", "file"))
+            counts[kind] = counts.get(kind, 0) + 1
+        summary = " · ".join(
+            f"{labels.get(kind, kind)} × {count}" for kind, count in counts.items()
+        )
+        return f"📦 Collection — {summary}" if summary else "📦 Collection"
 
     @staticmethod
     def _failure(error_code: str, user_message: str) -> RetrievalResult:
